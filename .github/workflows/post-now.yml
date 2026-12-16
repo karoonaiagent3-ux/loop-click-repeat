@@ -24,7 +24,7 @@ jobs:
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libsm6 libxi6 libxkbcommon0 libgl1
           python -m pip install -q bpy==4.2.0 -r requirements.txt
-      - run: BPY_PYTHON=python scripts/render_one.sh "${{ inputs.concept }}" work/clip
+      - run: BPY_PYTHON=python bash scripts/render_one.sh "${{ inputs.concept }}" work/clip
       - run: jq -e .pass work/clip/qc.json
       - env:
           TITLE: ${{ inputs.title }}

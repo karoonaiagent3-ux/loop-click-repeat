@@ -1,0 +1,33 @@
+name: post-now
+# Owner-approved one-off public post: render a concept from the repo, QC it,
+# then publish to the Facebook Page and YouTube (via Make) immediately.
+on:
+  workflow_dispatch:
+    inputs:
+      concept: {description: "concept JSON path, e.g. concepts_v2/s1.json", required: true}
+      title: {description: "title", required: true}
+      desc: {description: "description / caption", required: true}
+      platforms: {description: "youtube,facebook", required: false, default: "youtube,facebook"}
+permissions: {contents: read}
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      LCR_FACEBOOK_PAGE_ID: ${{ secrets.LCR_FACEBOOK_PAGE_ID }}
+      FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+      LCR_MAKE_YT_WEBHOOK: ${{ secrets.LCR_MAKE_YT_WEBHOOK }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libsm6 libxi6 libxkbcommon0 libgl1
+          python -m pip install -q bpy==4.2.0 -r requirements.txt
+      - run: BPY_PYTHON=python scripts/render_one.sh "${{ inputs.concept }}" work/clip
+      - run: jq -e .pass work/clip/qc.json
+      - env:
+          TITLE: ${{ inputs.title }}
+          DESC: ${{ inputs.desc }}
+          PLATFORMS: ${{ inputs.platforms }}
+        run: python scripts/post_now.py work/clip/final.mp4 --title "$TITLE" --desc "$DESC" --platforms "$PLATFORMS"

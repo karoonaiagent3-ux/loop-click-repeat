@@ -6,7 +6,7 @@ from datetime import time, timedelta, timezone
 TZ = timezone(timedelta(hours=7))          # Asia/Bangkok, no DST
 BRAND = "Loop Click Repeat"
 TAGLINE = "The End Is the Beginning."
-APPROVER_EMAIL = os.environ.get("LCR_APPROVER_EMAIL", "approver@example.com")   # real value: GitHub secret (karoonaiagent@gmail.com)
+APPROVER_EMAIL = os.environ.get("LCR_APPROVER_EMAIL", "approver@example.com")   # real value: GitHub secret
 SENDER_EMAIL = os.environ.get("LCR_SENDER_EMAIL", "sender@example.com")
 
 APPROVAL_SEND_AT = time(11, 10)

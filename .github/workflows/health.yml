@@ -1,0 +1,29 @@
+name: health
+# Manual check: Google tokens (mail + YouTube), YouTube channel ID, Facebook Page token, Drive state read/write.
+on: workflow_dispatch
+permissions: {contents: read}
+concurrency: {group: lcr-state, cancel-in-progress: false}
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      LCR_STATE_BACKEND: gdrive
+      LCR_GDRIVE_STATE_FILE_ID: ${{ secrets.LCR_GDRIVE_STATE_FILE_ID }}
+      LCR_APPROVER_EMAIL: ${{ secrets.LCR_APPROVER_EMAIL }}
+      LCR_SENDER_EMAIL: ${{ secrets.LCR_SENDER_EMAIL }}
+      LCR_YOUTUBE_CHANNEL_ID: ${{ secrets.LCR_YOUTUBE_CHANNEL_ID }}
+      LCR_FACEBOOK_PAGE_ID: ${{ secrets.LCR_FACEBOOK_PAGE_ID }}
+      GOOGLE_REFRESH_TOKEN_YOUTUBE: ${{ secrets.GOOGLE_REFRESH_TOKEN_YOUTUBE }}
+      FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      GOOGLE_REFRESH_TOKEN_MAIL: ${{ secrets.GOOGLE_REFRESH_TOKEN_MAIL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - run: |
+          python -m pipeline.main health --date "$(TZ=Asia/Bangkok date +%F)"
+          echo "RESULT PASS: Google mail + YouTube tokens, channel ID, Facebook Page, Drive state OK"

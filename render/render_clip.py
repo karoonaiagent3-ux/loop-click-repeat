@@ -7,6 +7,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import scene_common as sc
 import concepts
+import zoom_loops
+
+BUILDERS = {**concepts.BUILDERS, "button_drop": zoom_loops.build_button_drop,
+            "tile_slide": zoom_loops.build_tile_slide, "gear_stack": zoom_loops.build_gear_stack}
 
 
 def main():
@@ -21,8 +25,10 @@ def main():
     N = int(round(c["duration_s"] * sc.FPS))
     scene = sc.reset_scene()
     t0 = time.time()
-    events = concepts.BUILDERS[c["mechanism"]](scene, c.get("params", {}), N)
+    events = BUILDERS[c["mechanism"]](scene, c.get("params", {}), N)
     sc.setup_render(scene, samples=a.samples, percentage=a.percent)
+    if "lcr_look" in scene:                              # builder may ask for a different AgX look
+        scene.view_settings.look = scene["lcr_look"]
     scene.frame_start, scene.frame_end = 0, N - 1       # render [0, T): no duplicated seam frame
     os.makedirs(os.path.join(a.out, "frames"), exist_ok=True)
     json.dump({"N": N, "fps": sc.FPS, "events": events}, open(os.path.join(a.out, "events.json"), "w"), indent=1)
@@ -34,7 +40,10 @@ def main():
         scene.frame_set(f)
         scene.render.filepath = os.path.join(a.out, "frames", f"{f:04d}.png")
         bpy.ops.render.render(write_still=True)
-    print(json.dumps({"frames": len(rng), "seconds": round(time.time() - t0, 1)}))
+    print(json.dumps({"frames": len(rng), "seconds": round(time.time() - t0, 1)}), flush=True)
+    # frame handlers (zoom loops) can crash bpy's teardown after all frames are saved: exit hard
+    bpy.app.handlers.frame_change_pre.clear()
+    os._exit(0)
 
 
 if __name__ == "__main__":

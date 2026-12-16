@@ -1,0 +1,37 @@
+name: poll-and-publish
+# Every 10 min, 11:00-19:50 Bangkok (04:00-12:50 UTC): read approval replies;
+# approved clips are uploaded right away with native scheduling for their slot.
+on:
+  schedule: [{cron: "*/10 4-12 * * *"}]
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency: {group: lcr-state, cancel-in-progress: false}
+jobs:
+  poll:
+    if: ${{ vars.LCR_ENABLED == 'true' || github.event_name == 'workflow_dispatch' }}   # daily schedule stays off until go-live gates pass
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      LCR_MODE: ${{ vars.LCR_MODE || 'private' }}
+      LCR_STATE_BACKEND: gdrive
+      LCR_GDRIVE_STATE_FILE_ID: ${{ secrets.LCR_GDRIVE_STATE_FILE_ID }}
+      LCR_APPROVER_EMAIL: ${{ secrets.LCR_APPROVER_EMAIL }}
+      LCR_SENDER_EMAIL: ${{ secrets.LCR_SENDER_EMAIL }}
+      LCR_YOUTUBE_CHANNEL_ID: ${{ secrets.LCR_YOUTUBE_CHANNEL_ID }}
+      LCR_FACEBOOK_PAGE_ID: ${{ secrets.LCR_FACEBOOK_PAGE_ID }}
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      GOOGLE_REFRESH_TOKEN_MAIL: ${{ secrets.GOOGLE_REFRESH_TOKEN_MAIL }}
+      GOOGLE_REFRESH_TOKEN_YOUTUBE: ${{ secrets.GOOGLE_REFRESH_TOKEN_YOUTUBE }}
+      FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - run: |
+          D=$(TZ=Asia/Bangkok date +%F)
+          python -m pipeline.main poll --date "$D"
+          python -m pipeline.main fetch --date "$D" --work work
+          python -m pipeline.main publish --date "$D" --work work
+          python -m pipeline.main confirm --date "$D" --work work

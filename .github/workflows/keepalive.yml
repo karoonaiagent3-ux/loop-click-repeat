@@ -1,0 +1,17 @@
+name: keepalive
+# GitHub disables scheduled workflows in public repos after 60 days without
+# commits. A tiny monthly commit keeps the daily schedule alive.
+on:
+  schedule: [{cron: "0 0 1 * *"}]
+  workflow_dispatch:
+permissions: {contents: write}
+jobs:
+  beat:
+    if: ${{ vars.LCR_ENABLED == 'true' || github.event_name == 'workflow_dispatch' }}   # daily schedule stays off until go-live gates pass
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          date -u +%FT%TZ > .heartbeat
+          git config user.name lcr-bot && git config user.email lcr-bot@users.noreply.github.com
+          git add .heartbeat && git commit -m "keepalive" && git push

@@ -47,7 +47,7 @@ jobs:
           python -m pip install -q bpy==4.2.0 -r requirements.txt
       - uses: actions/download-artifact@v4
         with: {name: concepts, path: work}
-      - run: BPY_PYTHON=python scripts/render_one.sh "work/${{ matrix.clip }}.json" "work/${{ matrix.clip }}"
+      - run: BPY_PYTHON=python bash scripts/render_one.sh "work/${{ matrix.clip }}.json" "work/${{ matrix.clip }}"
       - run: |
           if jq -e .pass "work/${{ matrix.clip }}/qc.json" >/dev/null; then
             python -m pipeline.main upload-clip --clip "${{ matrix.clip }}" --work work --date "${{ needs.plan.outputs.date }}"

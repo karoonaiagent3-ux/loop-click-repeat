@@ -33,3 +33,8 @@ STATE_BACKEND = os.environ.get("LCR_STATE_BACKEND", "local")   # local | gdrive
 STATE_PATH = os.environ.get("LCR_STATE_PATH", "state/state.json")
 GDRIVE_STATE_FILE_ID = os.environ.get("LCR_GDRIVE_STATE_FILE_ID", "")
 GDRIVE_PREVIEW_FOLDER_ID = os.environ.get("LCR_GDRIVE_PREVIEW_FOLDER_ID", "")
+
+# YouTube public uploads go through a Make.com scenario (Make's YouTube app is
+# Google-verified, so no API audit is needed). Custom webhook URL = secret.
+MAKE_YT_WEBHOOK = os.environ.get("LCR_MAKE_YT_WEBHOOK", "")
+MAKE_MAX_BYTES = int(os.environ.get("LCR_MAKE_MAX_BYTES", str(5 * 1024 * 1024)))   # Make free plan file cap

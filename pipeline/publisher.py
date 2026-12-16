@@ -30,6 +30,9 @@ class RealPlatforms:
     def youtube_upload(self, clip, path, publish_at_utc, live):
         from . import google_api as g
         cap = clip["caption"]["youtube"]
+        if live and config.MAKE_YT_WEBHOOK:
+            from . import make_youtube
+            return make_youtube.upload(path, cap["title"], cap["description"], cap["tags"], publish_at_utc)
         privacy = "private"
         v = g.yt_upload(path, cap["title"], cap["description"], cap["tags"], privacy=privacy,
                         publish_at=publish_at_utc if live else None)

@@ -2,16 +2,12 @@
 import random
 
 HOOKS = {
-    "infinity_run": ["Two marbles. One infinite track.", "They never collide. They never stop.",
-                     "The near miss that never ends."],
-    "gear_lock": ["Click. Turn. Lock. Repeat.", "Every tick lands perfectly.",
-                  "Gears that never finish turning."],
-    "endless_tower": ["The tower that never tops out.", "Drop. Spin. Lock. Forever.",
-                      "Every block lands right on time."],
-    "flip_field": ["Watch the wave flip every tile.", "Flip. Flip. Back to the start.",
-                   "A wave that never reaches the end."],
-    "cradle_click": ["Click. Swing. Click. Forever.", "The cradle that never runs out of energy.",
-                     "Perfectly timed clicks, on loop."],
+    "button_drop": ["Every button lands on a bigger one.", "Drop. Bounce. Zoom. Forever.",
+                    "It never stops falling."],
+    "tile_slide": ["Slide. Click. Zoom out. Repeat forever.", "Every board sits on a bigger board.",
+                   "The puzzle that never ends."],
+    "gear_stack": ["Gears all the way down.", "Click. Turn. Zoom. Forever.",
+                   "The gear stack that never ends."],
 }
 TAGS = ["satisfying", "loop", "perfect loop", "3d animation", "oddly satisfying", "asmr", "shorts"]
 

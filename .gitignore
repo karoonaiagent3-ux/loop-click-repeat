@@ -1,0 +1,8 @@
+work/
+state/*.json
+__pycache__/
+*.pyc
+.pytest_cache/
+*.mp4
+*.wav
+frames/

@@ -24,6 +24,7 @@ jobs:
       GOOGLE_REFRESH_TOKEN_MAIL: ${{ secrets.GOOGLE_REFRESH_TOKEN_MAIL }}
       GOOGLE_REFRESH_TOKEN_YOUTUBE: ${{ secrets.GOOGLE_REFRESH_TOKEN_YOUTUBE }}
       FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+      LCR_MAKE_YT_WEBHOOK: ${{ secrets.LCR_MAKE_YT_WEBHOOK }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

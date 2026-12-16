@@ -1,0 +1,36 @@
+name: approval-email
+# Starts 10:30 Bangkok (03:30 UTC), holds until exactly 11:10, then sends.
+# A second trigger at 10:55 covers a late/dropped cron; sending is idempotent.
+on:
+  schedule: [{cron: "30 3 * * *"}, {cron: "55 3 * * *"}]
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency: {group: lcr-state, cancel-in-progress: false}
+jobs:
+  send:
+    if: ${{ vars.LCR_ENABLED == 'true' || github.event_name == 'workflow_dispatch' }}   # daily schedule stays off until go-live gates pass
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      LCR_STATE_BACKEND: gdrive
+      LCR_GDRIVE_STATE_FILE_ID: ${{ secrets.LCR_GDRIVE_STATE_FILE_ID }}
+      LCR_APPROVER_EMAIL: ${{ secrets.LCR_APPROVER_EMAIL }}
+      LCR_SENDER_EMAIL: ${{ secrets.LCR_SENDER_EMAIL }}
+      LCR_YOUTUBE_CHANNEL_ID: ${{ secrets.LCR_YOUTUBE_CHANNEL_ID }}
+      LCR_FACEBOOK_PAGE_ID: ${{ secrets.LCR_FACEBOOK_PAGE_ID }}
+      GOOGLE_REFRESH_TOKEN_YOUTUBE: ${{ secrets.GOOGLE_REFRESH_TOKEN_YOUTUBE }}
+      FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      GOOGLE_REFRESH_TOKEN_MAIL: ${{ secrets.GOOGLE_REFRESH_TOKEN_MAIL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - run: |
+          D=$(TZ=Asia/Bangkok date +%F)
+          python -m pipeline.main health --date "$D"    # tokens alive + right accounts, else stop + email
+          python -m pipeline.main fetch --date "$D" --work work
+          python scripts/wait_until.py 11:10
+          python -m pipeline.main send-approval --date "$D" --work work

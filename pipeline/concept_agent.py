@@ -10,64 +10,39 @@ import itertools
 import json
 import random
 
-PALETTES = {
-    "magenta_lime": {"track_a": [0.58, 0.03, 0.62], "track_b": [0.62, 0.90, 0.04]},
-    "coral_teal": {"track_a": [0.95, 0.30, 0.22], "track_b": [0.05, 0.55, 0.55]},
-    "cobalt_amber": {"track_a": [0.06, 0.20, 0.80], "track_b": [0.98, 0.62, 0.05]},
-    "lilac_mint": {"track_a": [0.55, 0.40, 0.90], "track_b": [0.35, 0.92, 0.62]},
-    "cherry_cream": {"track_a": [0.75, 0.04, 0.12], "track_b": [0.93, 0.88, 0.72]},
-    "ink_gold": {"track_a": [0.08, 0.08, 0.12], "track_b": [0.95, 0.75, 0.20]},
-}
-
-# role names each mechanism reads from params["palette"]
-ROLES = {
-    "infinity_run": ("track_a", "track_b"),
-    "gear_lock": ("gear_a", "gear_b"),
-    "endless_tower": ("bar_a", "bar_b"),
-    "flip_field": ("tile_a", "tile_b"),
-    "cradle_click": ("frame", "ball_a"),
+# Project design (owner-approved 2026-12-16): 8-second scale-recursive zoom loops in
+# bright glossy primaries, like the reference Shorts. Each mechanism is its own stage.
+PALETTES = {   # three level colours per clip (names from render/zoom_loops.PRIMARY)
+    "primary": ["red", "yellow", "blue"],
+    "candy": ["green", "magenta", "orange"],
+    "citrus": ["lime", "blue", "orange"],
+    "sunset": ["red", "orange", "magenta"],
+    "garden": ["green", "yellow", "blue"],
+    "berry": ["magenta", "blue", "lime"],
 }
 
 LIBRARY = {
-    "infinity_run": {
-        "objects": ["glass marble", "ribbon track"],
-        "event_seq": ["roll", "gate flick", "bridge near-miss", "gate flick", "return"],
-        "variants": {"size": [2.2, 2.4, 2.6], "lift": [0.22, 0.28, 0.34], "wobble": [0.12, 0.18, 0.24],
-                     "lens": [36, 37, 40]},
-        "durations": [8.0, 9.6, 11.2],
-        "camera": "fixed high three-quarter",
-    },
-    "gear_lock": {
-        "objects": ["gears", "ratchet pawl"],
-        "event_seq": ["tick", "turn", "lock click", "rest"],
-        "variants": {"steps": [6, 8], "teeth_per_step": [3, 4], "move_frac": [0.5, 0.55, 0.6],
-                     "lens": [32, 33, 35]},
+    "button_drop": {
+        "objects": ["sewing buttons"],
+        "event_seq": ["drop", "bounce", "click", "zoom in"],
+        "variants": {"k": [2.8, 3.0, 3.3], "pitch_deg": [48, 52, 58], "fstop": [0.18, 0.24]},
         "durations": [8.0],
-        "camera": "slow periodic sway",
+        "camera": "continuous zoom in",
     },
-    "endless_tower": {
-        "objects": ["bars", "criss-cross tower"],
-        "event_seq": ["drop", "spin", "land", "lock", "camera rise"],
-        "variants": {"drop_h": [4.0, 5.0], "lens": [40, 42, 45],
-                     "pattern": [[0, 1, 0, 1, 2, 1], [1, 0, 1, 2, 1, 2], [0, 2, 0, 1, 0, 1]]},
-        "durations": [6.4, 8.0, 9.6],
-        "camera": "rising three-quarter",
+    "tile_slide": {
+        "objects": ["sliding tiles", "3x3 board"],
+        "event_seq": ["slide", "lock click", "slide", "zoom out"],
+        "variants": {"k": [3.5, 3.6, 3.8], "pitch_deg": [52, 58, 64], "fstop": [0.18, 0.24]},
+        "durations": [8.0],
+        "camera": "continuous zoom out",
     },
-    # experimental: low-res render verified, full-res QC still pending
-    "flip_field": {
-        "objects": ["two-sided tiles", "grid"],
-        "event_seq": ["wave sweep", "flip", "land tick", "second sweep"],
-        "variants": {"cols": [5, 6], "rows": [9, 10], "flip_len": [0.14, 0.18], "axis": ["x", "y"],
-                     "lens": [30, 32]},
-        "durations": [8.0, 11.2],
-        "camera": "fixed high",
-    },
-    "cradle_click": {
-        "objects": ["pendulum balls", "frame"],
-        "event_seq": ["swing out", "collide click", "swing other side", "collide click"],
-        "variants": {"balls": [5, 7], "amp_deg": [32, 38], "swings": [2, 3], "lens": [28, 30]},
-        "durations": [8.0, 9.6],
-        "camera": "fixed front low",
+    "gear_stack": {
+        "objects": ["ratchet gears", "hub"],
+        "event_seq": ["notch turn", "click", "counter-turn", "zoom in"],
+        "variants": {"k": [3.0, 3.2, 3.5], "pitch_deg": [50, 55, 60], "teeth": [14, 16, 18],
+                     "notches": [2, 3]},
+        "durations": [8.0],
+        "camera": "continuous zoom in",
     },
 }
 
@@ -86,7 +61,7 @@ def fingerprint(c):
         "mechanism": c["mechanism"],
         "objects": lib["objects"],
         "palette": c["palette_name"],
-        "layout": json.dumps({k: p[k] for k in sorted(p) if k not in ("palette",)}, sort_keys=True),
+        "layout": json.dumps({k: p[k] for k in sorted(p) if k not in ("palette", "colors")}, sort_keys=True),
         "camera": lib["camera"],
         "event_seq": lib["event_seq"],
         "duration": c["duration_s"],
@@ -123,8 +98,7 @@ def plan_day(date_str, history, n=3, min_distance=4):
         for combo in combos:
             params = dict(zip(keys, combo[:len(keys)]))
             pal = combo[-1]
-            ra, rb = ROLES[mech]
-            params["palette"] = {ra: PALETTES[pal]["track_a"], rb: PALETTES[pal]["track_b"]}
+            params["colors"] = PALETTES[pal]
             c = {"mechanism": mech, "duration_s": combo[len(keys)], "params": params, "palette_name": pal}
             fp = fingerprint(c)
             if all(distance(fp, h) >= min_distance for h in history + [x["fingerprint"] for x in out]):

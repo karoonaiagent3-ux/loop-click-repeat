@@ -1,0 +1,77 @@
+name: daily-render
+# 05:00 Asia/Bangkok = 22:00 UTC (previous day). GitHub cron can start late;
+# rendering has ~6 h of slack before the 11:10 approval email.
+on:
+  schedule: [{cron: "0 22 * * *"}]
+  workflow_dispatch:
+    inputs: {date: {description: "YYYY-MM-DD (Bangkok)", required: false}}
+permissions: {contents: read}
+env:
+  LCR_STATE_BACKEND: gdrive
+  LCR_GDRIVE_STATE_FILE_ID: ${{ secrets.LCR_GDRIVE_STATE_FILE_ID }}
+  LCR_GDRIVE_PREVIEW_FOLDER_ID: ${{ secrets.LCR_GDRIVE_PREVIEW_FOLDER_ID }}
+  LCR_APPROVER_EMAIL: ${{ secrets.LCR_APPROVER_EMAIL }}
+  GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+  GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+  GOOGLE_REFRESH_TOKEN_MAIL: ${{ secrets.GOOGLE_REFRESH_TOKEN_MAIL }}
+jobs:
+  plan:
+    if: ${{ vars.LCR_ENABLED == 'true' || github.event_name == 'workflow_dispatch' }}   # daily schedule stays off until go-live gates pass
+    runs-on: ubuntu-latest
+    concurrency: {group: lcr-state, cancel-in-progress: false}
+    outputs: {clips: "${{ steps.p.outputs.clips }}", date: "${{ steps.p.outputs.date }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - id: p
+        run: |
+          D="${{ inputs.date }}"; D="${D:-$(TZ=Asia/Bangkok date -d '+1 hour' +%F)}"
+          echo "date=$D" >> "$GITHUB_OUTPUT"
+          python -m pipeline.main plan --date "$D" --work work
+          echo "clips=$(ls work/*.json | xargs -n1 basename | sed 's/.json//' | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with: {name: concepts, path: work/*.json, retention-days: 1}
+  render:
+    needs: plan
+    runs-on: ubuntu-latest          # public repo: standard runner minutes are free
+    timeout-minutes: 300
+    strategy: {fail-fast: false, matrix: {clip: "${{ fromJson(needs.plan.outputs.clips) }}"}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libsm6 libxi6 libxkbcommon0 libgl1
+          python -m pip install -q bpy==4.2.0 -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with: {name: concepts, path: work}
+      - run: BPY_PYTHON=python scripts/render_one.sh "work/${{ matrix.clip }}.json" "work/${{ matrix.clip }}"
+      - run: |
+          if jq -e .pass "work/${{ matrix.clip }}/qc.json" >/dev/null; then
+            python -m pipeline.main upload-clip --clip "${{ matrix.clip }}" --work work --date "${{ needs.plan.outputs.date }}"
+          fi
+      - uses: actions/upload-artifact@v4      # metadata only - never the video
+        with:
+          name: qc-${{ matrix.clip }}
+          path: |
+            work/${{ matrix.clip }}/qc.json
+            work/${{ matrix.clip }}/uploaded.json
+            work/${{ matrix.clip }}/thumbs.jpg
+          retention-days: 3
+  ingest:
+    needs: [plan, render]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    concurrency: {group: lcr-state, cancel-in-progress: false}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with: {pattern: qc-*, path: dl}
+      - run: |
+          for d in dl/qc-*; do id=${d#dl/qc-}; mkdir -p work/$id; cp $d/* work/$id/; done
+          python -m pipeline.main ingest-qc --date "${{ needs.plan.outputs.date }}" --work work

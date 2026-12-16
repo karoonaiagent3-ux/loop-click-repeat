@@ -1,0 +1,32 @@
+name: fb-check
+# Manual: confirm FB_PAGE_TOKEN reaches the brand Page and never expires.
+# Prints only the Page id/name and the token's expiry, never the token.
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check Page token
+        env:
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          PAGE_ID: ${{ secrets.LCR_FACEBOOK_PAGE_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.parse
+          tok = os.environ["FB_PAGE_TOKEN"]
+          def get(path, **q):
+              q["access_token"] = tok
+              with urllib.request.urlopen("https://graph.facebook.com/v25.0/" + path + "?" + urllib.parse.urlencode(q)) as r:
+                  return json.load(r)
+          me = get("me", fields="id,name")
+          d = get("debug_token", input_token=tok)["data"]
+          print("page:", me["id"], me["name"])
+          print("type:", d.get("type"), "valid:", d.get("is_valid"))
+          print("expires_at:", d.get("expires_at"), "(0 = never)")
+          print("scopes:", ",".join(d.get("scopes", [])))
+          ok = me["id"] == os.environ["PAGE_ID"] and d.get("type") == "PAGE" and d.get("is_valid") and d.get("expires_at") == 0
+          print("RESULT:", "PASS" if ok else "FAIL")
+          raise SystemExit(0 if ok else 1)
+          PY

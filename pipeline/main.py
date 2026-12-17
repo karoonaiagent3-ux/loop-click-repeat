@@ -62,7 +62,7 @@ def cmd_ingest_qc(store, a, upload=True):
         cap = captions.make(c, seed=c["id"])
         files = {"workdir": d}
         info = {"caption": cap, "loop_highlight": cap["highlight"], "qc": qc["checks"],
-                "content_hash": content_hash(os.path.join(d, "final.mp4"), cap),
+                "content_hash": None if os.path.exists(os.path.join(d, "uploaded.json")) else content_hash(os.path.join(d, "final.mp4"), cap),
                 "duration_s": qc["probe"]["duration"], "dhash": qc["dhash"],
                 "preview_name": f"{c['id']}_preview_3x.mp4"}
         up = os.path.join(d, "uploaded.json")

@@ -36,6 +36,27 @@ LIBRARY = {
         "durations": [8.0],
         "camera": "continuous zoom out",
     },
+    "nest_box": {
+        "objects": ["lidded boxes"],
+        "event_seq": ["rattle", "lid flip", "click", "zoom in"],
+        "variants": {"k": [2.8, 3.0, 3.2], "pitch_deg": [52, 56, 60], "fstop": [0.18, 0.24]},
+        "durations": [8.0],
+        "camera": "continuous zoom in",
+    },
+    "die_tumble": {
+        "objects": ["dice"],
+        "event_seq": ["rock", "roll over edge", "thud", "zoom in"],
+        "variants": {"k": [3.0, 3.2, 3.5], "pitch_deg": [66, 70, 74], "fstop": [0.8, 1.0]},
+        "durations": [8.0],
+        "camera": "continuous zoom in",
+    },
+    "peg_pop": {
+        "objects": ["round peg board", "pegs"],
+        "event_seq": ["pop", "drop", "pop", "zoom out"],
+        "variants": {"k": [3.2, 3.4, 3.6], "pitch_deg": [54, 58, 62], "fstop": [0.18, 0.24]},
+        "durations": [8.0],
+        "camera": "continuous zoom out",
+    },
     "gear_stack": {
         "objects": ["ratchet gears", "hub"],
         "event_seq": ["notch turn", "click", "counter-turn", "zoom in"],
@@ -80,11 +101,21 @@ def distance(a, b):
     return d
 
 
+# Owner rule (2026-12-17): a stage (mechanism) is never used twice. These were all
+# published before the rule was enforced in code.
+RETIRED = {"button_drop", "tile_slide", "gear_stack"}
+
+
+def used_mechanisms(history):
+    return RETIRED | {h.get("mechanism") for h in history}
+
+
 def plan_day(date_str, history, n=3, min_distance=4):
     """history: list of fingerprints (published + queued). Returns n concepts,
-    each from a different mechanism, searched exhaustively in a date-seeded order."""
+    each from a stage that has never been used, searched in a date-seeded order."""
     rng = random.Random(int(hashlib.sha1(date_str.encode()).hexdigest(), 16))
-    mechs = list(LIBRARY)
+    used = used_mechanisms(history)
+    mechs = [mm for mm in LIBRARY if mm not in used]
     rng.shuffle(mechs)
     out, used_palettes = [], set()
     for mech in mechs:
@@ -107,7 +138,7 @@ def plan_day(date_str, history, n=3, min_distance=4):
                 used_palettes.add(pal)
                 break
     while len(out) < n:
-        out.append({"mechanism": None, "blocked": "no original variant left - library must grow"})
+        out.append({"mechanism": None, "blocked": "no unused stage left - library must grow"})
     return out
 
 

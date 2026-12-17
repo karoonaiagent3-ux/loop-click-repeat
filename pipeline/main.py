@@ -45,6 +45,18 @@ def cmd_plan(store, a):
         ids.append(cid)
     store.data["batches"][bid] = {"date": a.date, "clips": ids, "created": datetime.now(config.TZ).isoformat()}
     print(json.dumps(ids))
+    if len(ids) < len(concepts):
+        _alert_owner(f"[{config.BRAND}] ด่านใหม่ไม่พอ วันนี้ทำได้ {len(ids)}/{len(concepts)} คลิป",
+                     f"วันที่ {a.date} ระบบหาด่านที่ยังไม่เคยใช้ได้แค่ {len(ids)} ด่าน "
+                     "จึงไม่เรนเดอร์คลิปที่เหลือ เพื่อไม่ให้ด่านซ้ำ ต้องเพิ่มด่านใหม่เข้าคลัง")
+
+
+def _alert_owner(subject, text):
+    try:
+        from . import google_api as g
+        g.gmail_send(to=config.APPROVER_EMAIL, subject=subject, html=text, text=text)
+    except Exception as ex:
+        print("alert failed", str(ex)[:200])
 
 
 def cmd_ingest_qc(store, a, upload=True):

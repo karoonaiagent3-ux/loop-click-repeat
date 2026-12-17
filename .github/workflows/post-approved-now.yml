@@ -1,0 +1,34 @@
+name: post-approved-now
+# Owner-ordered: post QC-passed clips from Drive right now (no re-render).
+on:
+  workflow_dispatch:
+    inputs:
+      date: {description: "Batch date YYYY-MM-DD (Bangkok)", required: true}
+      clips: {description: "Comma-separated clip ids, e.g. LCR-0001,LCR-0003", required: true}
+permissions: {contents: read}
+concurrency: {group: lcr-state, cancel-in-progress: false}
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      LCR_MODE: ${{ vars.LCR_MODE || 'private' }}
+      LCR_STATE_BACKEND: gdrive
+      LCR_GDRIVE_STATE_FILE_ID: ${{ secrets.LCR_GDRIVE_STATE_FILE_ID }}
+      LCR_APPROVER_EMAIL: ${{ secrets.LCR_APPROVER_EMAIL }}
+      LCR_SENDER_EMAIL: ${{ secrets.LCR_SENDER_EMAIL }}
+      LCR_YOUTUBE_CHANNEL_ID: ${{ secrets.LCR_YOUTUBE_CHANNEL_ID }}
+      LCR_FACEBOOK_PAGE_ID: ${{ secrets.LCR_FACEBOOK_PAGE_ID }}
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      GOOGLE_REFRESH_TOKEN_MAIL: ${{ secrets.GOOGLE_REFRESH_TOKEN_MAIL }}
+      GOOGLE_REFRESH_TOKEN_YOUTUBE: ${{ secrets.GOOGLE_REFRESH_TOKEN_YOUTUBE }}
+      FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+      LCR_MAKE_YT_WEBHOOK: ${{ secrets.LCR_MAKE_YT_WEBHOOK }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: pip install -r requirements.txt
+      - run: python -m pipeline.main post-now --date "${{ inputs.date }}" --clip "${{ inputs.clips }}" --work work

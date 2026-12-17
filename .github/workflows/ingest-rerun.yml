@@ -1,0 +1,30 @@
+name: ingest-rerun
+# Re-run only the ingest step of a daily-render run (uses that run's qc-* artifacts).
+on:
+  workflow_dispatch:
+    inputs:
+      run_id: {description: "daily-render run id", required: true}
+      date: {description: "YYYY-MM-DD (Bangkok)", required: true}
+permissions: {contents: read, actions: read}
+concurrency: {group: lcr-state, cancel-in-progress: false}
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    env:
+      LCR_STATE_BACKEND: gdrive
+      LCR_GDRIVE_STATE_FILE_ID: ${{ secrets.LCR_GDRIVE_STATE_FILE_ID }}
+      LCR_GDRIVE_PREVIEW_FOLDER_ID: ${{ secrets.LCR_GDRIVE_PREVIEW_FOLDER_ID }}
+      LCR_APPROVER_EMAIL: ${{ secrets.LCR_APPROVER_EMAIL }}
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      GOOGLE_REFRESH_TOKEN_MAIL: ${{ secrets.GOOGLE_REFRESH_TOKEN_MAIL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with: {pattern: qc-*, path: dl, run-id: "${{ inputs.run_id }}", github-token: "${{ github.token }}"}
+      - run: |
+          for d in dl/qc-*; do id=${d#dl/qc-}; mkdir -p work/$id; cp $d/* work/$id/; done
+          python -m pipeline.main ingest-qc --date "${{ inputs.date }}" --work work

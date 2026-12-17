@@ -30,11 +30,12 @@ jobs:
           D="${{ inputs.date }}"; D="${D:-$(TZ=Asia/Bangkok date -d '+1 hour' +%F)}"
           echo "date=$D" >> "$GITHUB_OUTPUT"
           python -m pipeline.main plan --date "$D" --work work
-          echo "clips=$(ls work/*.json | xargs -n1 basename | sed 's/.json//' | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
+          echo "clips=$(ls work/*.json 2>/dev/null | xargs -r -n1 basename | sed 's/.json//' | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with: {name: concepts, path: work/*.json, retention-days: 1}
   render:
     needs: plan
+    if: needs.plan.outputs.clips != '[]'      # already planned earlier, or no unused stage left
     runs-on: ubuntu-latest          # public repo: standard runner minutes are free
     timeout-minutes: 300
     strategy: {fail-fast: false, matrix: {clip: "${{ fromJson(needs.plan.outputs.clips) }}"}}
@@ -62,7 +63,7 @@ jobs:
           retention-days: 3
   ingest:
     needs: [plan, render]
-    if: always() && needs.plan.result == 'success'
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.clips != '[]'
     runs-on: ubuntu-latest
     concurrency: {group: lcr-state, cancel-in-progress: false}
     steps:

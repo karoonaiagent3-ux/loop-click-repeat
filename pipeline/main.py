@@ -139,6 +139,75 @@ def cmd_poll(store, a, platforms=None):
     bid = f"B{a.date.replace('-', '')}"
     applied = approval.poll_gmail(store, bid)
     print(json.dumps(applied, ensure_ascii=False))
+    _notify_owner(store, bid, applied)
+
+
+def _notify_owner(store, bid, applied, send=None):
+    """Answer every reply in the approval thread, so a reply is never ignored silently."""
+    if not applied:
+        return
+    b = store.data["batches"][bid]
+    send = send or (lambda **kw: __import__("pipeline.google_api", fromlist=["x"]).gmail_send(**kw))
+    lines = []
+    for e in applied:
+        r = e.get("result", "")
+        if r.startswith("NO_CHANGE") or r == "NO_MATCH":
+            lines.append("ระบบอ่านคำตอบล่าสุดไม่ออก ยังไม่มีคลิปไหนถูกอนุมัติ "
+                         "กรุณาตอบเมลนี้ใหม่ โดยพิมพ์คำสั่งไว้บรรทัดแรก (ดูตัวอย่างคำสั่งในเมลแรก)")
+        else:
+            lines.append("รับคำสั่งแล้ว: " + r.replace("APPROVED", "อนุมัติ").replace("LATE", "เลยเวลาแล้ว")
+                         .replace("REJECTED", "ไม่อนุมัติ").replace("REVISE", "ขอแก้"))
+    for cid in b["clips"]:
+        c = store.clip(cid)
+        if c["status"] == "APPROVED":
+            lines.append(f"คลิป {c['slot']} ({cid}) จะโพสต์ {config.SLOTS[c['slot']].strftime('%H:%M')} น.")
+    text = "\n".join(lines)
+    try:
+        r = send(to=config.APPROVER_EMAIL, subject=approval.subject(a_date(bid), bid), html=text.replace("\n", "<br>"),
+                 text=text, thread_id=b.get("thread_id"), in_reply_to=None)
+        b.setdefault("system_message_ids", []).append(r["id"])
+    except Exception as ex:          # a failed notice must not block publishing
+        store.log("notify_failed", batch=bid, error=str(ex)[:200])
+
+
+def a_date(bid):
+    return f"{bid[1:5]}-{bid[5:7]}-{bid[7:9]}"
+
+
+def cmd_post_now(store, a, platforms=None):
+    """Owner-ordered immediate post of clips that passed QC (e.g. after a missed slot)."""
+    from . import facebook_api as fb
+    from . import google_api as g
+    from . import make_youtube
+    ids = [x.strip() for x in a.clip.split(",") if x.strip()]
+    for cid in ids:
+        c = store.clip(cid)
+        if not c.get("files", {}).get("final", "").startswith("gdrive:"):
+            print(cid, "no final on Drive"); continue
+        mp4 = os.path.join(a.work, cid, "final.mp4")
+        g.drive_download(c["files"]["final"][7:], mp4)
+        cap = c["caption"]
+        if c["status"] != "APPROVED":
+            store.set_clip_status(cid, "APPROVED", approved_at=datetime.now(config.TZ).isoformat(), approved_by="owner_post_now")
+        for pl in config.PLATFORMS:
+            if c.get("posts", {}).get(pl, {}).get("status") in ("PUBLISHED", "SCHEDULED"):
+                continue
+            try:
+                if pl == "youtube":
+                    vid = make_youtube.upload(mp4, cap["youtube"]["title"], cap["youtube"]["description"],
+                                              cap["youtube"].get("tags", []), None)
+                    store.set_post(cid, pl, "PUBLISHED", video_id=vid, url=f"https://www.youtube.com/shorts/{vid}")
+                else:
+                    vid = fb.start(config.FACEBOOK_PAGE_ID)
+                    fb.upload(vid, mp4)
+                    fb.finish(config.FACEBOOK_PAGE_ID, vid, cap["facebook"]["description"])
+                    ok, st = fb.wait_published(vid)
+                    store.set_post(cid, pl, "PUBLISHED" if ok else "PUBLISHING", video_id=vid,
+                                   url="https://www.facebook.com" + ((st or {}).get("permalink_url") or ""))
+                print(cid, pl, store.clip(cid)["posts"][pl])
+            except Exception as ex:
+                store.set_post(cid, pl, "FAILED", error=str(ex)[:300])
+                print(cid, pl, "FAILED", str(ex)[:300])
 
 
 def cmd_publish(store, a, platforms=None, native=True):
@@ -243,7 +312,7 @@ def main(argv=None):
     store = Store().load()
     fn = {"plan": cmd_plan, "ingest-qc": cmd_ingest_qc, "send-approval": cmd_send_approval,
           "poll": cmd_poll, "confirm": cmd_confirm, "status": cmd_status,
-          "upload-clip": cmd_upload_clip, "fetch": cmd_fetch, "health": cmd_health,
+          "upload-clip": cmd_upload_clip, "post-now": cmd_post_now, "fetch": cmd_fetch, "health": cmd_health,
           "export-status": cmd_export_status}.get(a.cmd)
     if a.cmd == "publish":
         cmd_publish(store, a, native=not a.fallback_timed)

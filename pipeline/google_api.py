@@ -88,7 +88,31 @@ def message_parts(msg):
             if t:
                 return t
         return ""
-    return headers, walk(msg["payload"])
+
+    def walk_html(p):
+        if p.get("mimeType") == "text/html" and p.get("body", {}).get("data"):
+            return base64.urlsafe_b64decode(p["body"]["data"]).decode("utf-8", "replace")
+        for c in p.get("parts", []) or []:
+            t = walk_html(c)
+            if t:
+                return t
+        return ""
+    text = walk(msg["payload"])
+    if not text.strip():                 # HTML-only replies (e.g. iPhone Mail)
+        text = html_to_text(walk_html(msg["payload"]))
+    return headers, text
+
+
+def html_to_text(h):
+    """Plain text of an HTML reply, without the quoted original."""
+    import html as _html
+    import re as _re
+    h = _re.split(r"(?i)<blockquote|<div[^>]*class=\"?gmail_quote", h, maxsplit=1)[0]
+    h = _re.sub(r"(?is)<(script|style|head)[^>]*>.*?</\1>", "", h)
+    h = _re.sub(r"(?i)<br[^>]*>|</?(div|p|li|tr|h\d)(\s[^>]*)?>", "\n", h)
+    h = _re.sub(r"<[^>]+>", "", h)
+    h = _html.unescape(h).replace("\u200b", "").replace("\ufeff", "")
+    return "\n".join(line.strip() for line in h.split("\n")).strip()
 
 
 # ------------------------------------------------------------------ Drive

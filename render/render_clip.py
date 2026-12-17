@@ -8,9 +8,12 @@ import bpy
 import scene_common as sc
 import concepts
 import zoom_loops
+import zoom_loops2
 
 BUILDERS = {**concepts.BUILDERS, "button_drop": zoom_loops.build_button_drop,
-            "tile_slide": zoom_loops.build_tile_slide, "gear_stack": zoom_loops.build_gear_stack}
+            "tile_slide": zoom_loops.build_tile_slide, "gear_stack": zoom_loops.build_gear_stack,
+            "nest_box": zoom_loops2.build_nest_box, "die_tumble": zoom_loops2.build_die_tumble,
+            "peg_pop": zoom_loops2.build_peg_pop}
 
 
 def main():

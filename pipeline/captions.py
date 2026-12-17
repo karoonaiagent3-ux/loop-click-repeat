@@ -6,6 +6,12 @@ HOOKS = {
                     "It never stops falling."],
     "tile_slide": ["Slide. Click. Zoom out. Repeat forever.", "Every board sits on a bigger board.",
                    "The puzzle that never ends."],
+    "nest_box": ["Every box holds a smaller box.", "Rattle. Flip. Zoom. Forever.",
+                 "The box that never runs out."],
+    "die_tumble": ["Every die lands on a bigger die.", "Rock. Roll. Zoom. Forever.",
+                   "Dice all the way down."],
+    "peg_pop": ["Pop. Drop. Zoom out. Forever.", "Each peg board rests on a bigger one.",
+                "The peg board that never ends."],
     "gear_stack": ["Gears all the way down.", "Click. Turn. Zoom. Forever.",
                    "The gear stack that never ends."],
 }

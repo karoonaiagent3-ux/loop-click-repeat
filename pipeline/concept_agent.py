@@ -57,6 +57,20 @@ LIBRARY = {
         "durations": [8.0],
         "camera": "continuous zoom out",
     },
+    "brick_snap": {
+        "objects": ["toy bricks with studs"],
+        "event_seq": ["drop", "snap", "drop", "snap", "zoom out"],
+        "variants": {"k": [2.6, 2.8, 3.0], "pitch_deg": [56, 60, 64], "fstop": [0.24, 0.3]},
+        "durations": [8.0],
+        "camera": "continuous zoom out",
+    },
+    "newton_cradle": {
+        "objects": ["pendulum cradle", "chrome balls"],
+        "event_seq": ["swing", "knock", "swing", "knock", "zoom in"],
+        "variants": {"k": [3.2, 3.4, 3.6], "pitch_deg": [38, 42, 46], "swing_deg": [32, 38]},
+        "durations": [8.0],
+        "camera": "continuous zoom in",
+    },
     "gear_stack": {
         "objects": ["ratchet gears", "hub"],
         "event_seq": ["notch turn", "click", "counter-turn", "zoom in"],
@@ -108,6 +122,11 @@ RETIRED = {"button_drop", "tile_slide", "gear_stack"}
 
 def used_mechanisms(history):
     return RETIRED | {h.get("mechanism") for h in history}
+
+
+def stock_left(history):
+    """Stages in the library that have never been used."""
+    return [mm for mm in LIBRARY if mm not in used_mechanisms(history)]
 
 
 def plan_day(date_str, history, n=3, min_distance=4):

@@ -13,7 +13,8 @@ import zoom_loops2
 BUILDERS = {**concepts.BUILDERS, "button_drop": zoom_loops.build_button_drop,
             "tile_slide": zoom_loops.build_tile_slide, "gear_stack": zoom_loops.build_gear_stack,
             "nest_box": zoom_loops2.build_nest_box, "die_tumble": zoom_loops2.build_die_tumble,
-            "peg_pop": zoom_loops2.build_peg_pop}
+            "peg_pop": zoom_loops2.build_peg_pop,
+            "brick_snap": zoom_loops2.build_brick_snap, "newton_cradle": zoom_loops2.build_newton_cradle}
 
 
 def main():

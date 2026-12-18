@@ -12,6 +12,10 @@ HOOKS = {
                    "Dice all the way down."],
     "peg_pop": ["Pop. Drop. Zoom out. Forever.", "Each peg board rests on a bigger one.",
                 "The peg board that never ends."],
+    "brick_snap": ["Snap. Snap. Zoom out. Forever.", "Every brick sits on a bigger brick.",
+                   "The build that never ends."],
+    "newton_cradle": ["Swing. Knock. Zoom. Forever.", "A cradle on a cradle on a cradle.",
+                      "The knock that never stops."],
     "gear_stack": ["Gears all the way down.", "Click. Turn. Zoom. Forever.",
                    "The gear stack that never ends."],
 }

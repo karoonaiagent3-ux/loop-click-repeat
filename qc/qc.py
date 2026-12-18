@@ -47,9 +47,14 @@ def encode(d, N):
 def preview(d):
     src = os.path.join(d, "final.mp4")
     out = os.path.join(d, "preview_3x.mp4")
-    # decode the encoded file 3 times in a row (tests the real seam twice)
-    run(["ffmpeg", "-y", "-v", "error", "-stream_loop", "2", "-i", src,
-         "-vf", "scale=720:1280:flags=lanczos", "-c:v", "libx264", "-preset", "medium", "-crf", "27",
+    # decode the encoded file 3 times in a row (tests the real seam twice). The concat
+    # filter joins the decoded frames exactly; -stream_loop can drop or repeat a frame
+    # at the loop point when audio and video end a few ms apart.
+    run(["ffmpeg", "-y", "-v", "error", "-i", src, "-i", src, "-i", src,
+         "-filter_complex", "[0:v][0:a][1:v][1:a][2:v][2:a]concat=n=3:v=1:a=1[cv][ca];"
+                            "[cv]scale=720:1280:flags=lanczos[v]",
+         "-map", "[v]", "-map", "[ca]",
+         "-c:v", "libx264", "-preset", "medium", "-crf", "27",
          "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", out])
     return out
 

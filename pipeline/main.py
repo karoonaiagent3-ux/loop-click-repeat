@@ -49,6 +49,11 @@ def cmd_plan(store, a):
         _alert_owner(f"[{config.BRAND}] ด่านใหม่ไม่พอ วันนี้ทำได้ {len(ids)}/{len(concepts)} คลิป",
                      f"วันที่ {a.date} ระบบหาด่านที่ยังไม่เคยใช้ได้แค่ {len(ids)} ด่าน "
                      "จึงไม่เรนเดอร์คลิปที่เหลือ เพื่อไม่ให้ด่านซ้ำ ต้องเพิ่มด่านใหม่เข้าคลัง")
+    left = concept_agent.stock_left(history + [c["fingerprint"] for c in concepts if c.get("fingerprint")])
+    if len(left) < 6:
+        _alert_owner(f"[{config.BRAND}] คลังด่านเหลือ {len(left)} ด่าน",
+                     f"หลังรอบวันที่ {a.date} คลังด่านที่ยังไม่เคยใช้เหลือ {len(left)} ด่าน "
+                     f"({', '.join(left) or '-'}) พอใช้อีกไม่ถึง 2 วัน ถึงเวลาออกแบบด่านชุดใหม่")
 
 
 def _alert_owner(subject, text):

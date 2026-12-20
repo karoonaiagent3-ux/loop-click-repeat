@@ -25,9 +25,11 @@ def _clips(store, date):
 
 def cmd_plan(store, a):
     bid = f"B{a.date.replace('-', '')}"
-    if bid in store.data["batches"]:
+    if bid in store.data["batches"] and store.data["batches"][bid].get("clips"):
         print("already planned", bid)
         return
+    if bid in store.data["batches"]:
+        print("re-planning empty batch", bid)       # e.g. the stock was empty at 05:00
     history = list(store.data["fingerprints"])
     concepts = concept_agent.plan_day(a.date, history)
     os.makedirs(a.work, exist_ok=True)

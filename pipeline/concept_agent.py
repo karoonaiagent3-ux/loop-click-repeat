@@ -120,6 +120,27 @@ LIBRARY = {
         "durations": [8.0],
         "camera": "continuous zoom in",
     },
+    "honeycomb_drip": {
+        "objects": ["honeycomb cells", "honey drop"],
+        "event_seq": ["drip", "dip", "puddle", "zoom in"],
+        "variants": {"k": [3.0, 3.2, 3.4], "pitch_deg": [46, 50, 54]},
+        "durations": [8.0],
+        "camera": "continuous zoom in",
+    },
+    "domino_ring": {
+        "objects": ["domino ring", "centre drum"],
+        "event_seq": ["tip wave", "spring back", "zoom out"],
+        "variants": {"k": [3.0, 3.2, 3.4], "pitch_deg": [44, 48, 52], "dominoes": [12, 14]},
+        "durations": [8.0],
+        "camera": "continuous zoom out",
+    },
+    "spring_launch": {
+        "objects": ["spring plunger", "ball", "cup"],
+        "event_seq": ["load", "launch", "arc", "cup", "zoom in"],
+        "variants": {"k": [3.0, 3.2, 3.4], "pitch_deg": [32, 36, 40], "arc": [1.6, 1.8]},
+        "durations": [8.0],
+        "camera": "continuous zoom in",
+    },
     "gear_stack": {
         "objects": ["ratchet gears", "hub"],
         "event_seq": ["notch turn", "click", "counter-turn", "zoom in"],

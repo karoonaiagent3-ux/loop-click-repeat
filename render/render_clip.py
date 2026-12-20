@@ -22,7 +22,10 @@ BUILDERS = {**concepts.BUILDERS, "button_drop": zoom_loops.build_button_drop,
             "spiral_steps": zoom_loops3.build_spiral_steps,
             "stamp_press": zoom_loops3.build_stamp_press,
             "ripple_pool": zoom_loops3.build_ripple_pool,
-            "origami_bloom": zoom_loops3.build_origami_bloom}
+            "origami_bloom": zoom_loops3.build_origami_bloom,
+            "honeycomb_drip": zoom_loops3.build_honeycomb_drip,
+            "domino_ring": zoom_loops3.build_domino_ring,
+            "spring_launch": zoom_loops3.build_spring_launch}
 
 
 def main():

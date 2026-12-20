@@ -779,3 +779,322 @@ def build_origami_bloom(scene, params, N):
         ev.append({"t": round(((0.75 + n) / m % 1.0) * T, 4), "kind": "click", "gain": 0.6})
     ev.append({"kind": "roll", "gain": 0.06})
     return ev
+
+
+# --------------------------------------------------------------------------
+# P. Honeycomb Drip: honey drops fall onto a ring of hex cells, the hit cell dips
+#    and bounces; a smaller honeycomb sits on the centre cell. Zoom in.
+# --------------------------------------------------------------------------
+def _hex_prism(r, h, mat):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=r, depth=h, location=(0, 0, h / 2))
+    o = bpy.context.object
+    _bevel_apply(o, 0.04, 3)
+    return _finish(o, mat, 30)
+
+
+def build_honeycomb_drip(scene, params, N):
+    m = 3
+    k = params.get("k", 3.2)
+    s = 1.0 / k
+    cols = [PRIMARY[c] for c in params.get("colors", ["yellow", "orange", "lime"])]
+    _bright_world(scene, sun_rot=(math.radians(44), 0, math.radians(32)))
+    white = _plastic("HexWhite", PRIMARY["white"], 0.3)
+    honey = sc.mat_principled("Honey", (0.95, 0.55, 0.05), rough=0.08, coat=0.9)
+    HR, HH, GAP = 0.62, 0.5, 0.06
+    cell_me = [_hex_prism(HR, HH, _plastic(f"Hex{j}", c, 0.25)) for j, c in enumerate(cols)]
+    centre = _hex_prism(HR, HH + 0.1, white)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=0.13)
+    o = bpy.context.object
+    o.scale = (1, 1, 1.4)
+    drop = _finish(o, honey)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=HR * 0.7, depth=0.02, location=(0, 0, 0.01))
+    puddle = _finish(bpy.context.object, honey)
+    d = math.sqrt(3) * HR + GAP
+    cells = [(d * math.cos(math.radians(30 + 60 * q)), d * math.sin(math.radians(30 + 60 * q))) for q in range(6)]
+    F = Vector((0, 0, (HH + 0.1) / (1 - s)))
+    Z0 = 2.2
+
+    def beat(t):
+        n = math.floor(t)
+        return n, t - n, (n * 5) % 6                      # which cell this beat's drop hits
+
+    def cell_dip(q, t):
+        z = 0.0
+        for back in (0, 1):
+            n = math.floor(t) - back
+            x = t - n - 0.42
+            if (n * 5) % 6 == q and 0 <= x < 0.5:
+                u = x / 0.5
+                z += -0.12 * math.sin(math.pi * min(u * 2, 1)) if u < 0.5 else 0.03 * math.sin(math.pi * (u - 0.5) * 2)
+        return z
+
+    def puddle_scale(q, t):
+        for back in (0, 1):
+            n = math.floor(t) - back
+            x = t - n - 0.42
+            if (n * 5) % 6 == q and 0 <= x < 1.0:
+                return min(1.0, x / 0.08) * (1 - max(0.0, (x - 0.6) / 0.4))
+        return 0.0
+
+    levels = list(range(-4, 6))
+    lv = {}
+    for i in levels:
+        c0 = bpy.data.objects.new(f"HCc{i}", centre)
+        scene.collection.objects.link(c0)
+        cs, ps = [], []
+        for q in range(6):
+            o = bpy.data.objects.new(f"HCs{i}_{q}", cell_me[(i + q) % m])
+            pz = bpy.data.objects.new(f"HCp{i}_{q}", puddle)
+            scene.collection.objects.link(o)
+            scene.collection.objects.link(pz)
+            cs.append(o)
+            ps.append(pz)
+        dr = bpy.data.objects.new(f"HCd{i}", drop)
+        scene.collection.objects.link(dr)
+        lv[i] = (c0, cs, ps, dr)
+    pitch = math.radians(params.get("pitch_deg", 50))
+    D0 = params.get("dist", 5.0)
+    C0 = F + Vector((0.3, -math.cos(pitch), math.sin(pitch))).normalized() * D0
+    place_cam = _camera(scene, C0, F, lens=35, fstop0=params.get("fstop", 0.3))
+    scene.camera.data.shift_y = -0.08
+
+    def handler(scn, *_):
+        p = (scn.frame_current % N) / N
+        place_cam(s ** (m * p))
+        for i, (c0, cs, ps, dr) in lv.items():
+            S = _scale_about(F, s ** i)
+            t = m * p - i
+            c0.matrix_world = S
+            for q, (o, pz) in enumerate(zip(cs, ps)):
+                x, y = cells[q]
+                dz = cell_dip(q, t)
+                o.matrix_world = S @ Matrix.Translation((x, y, dz))
+                ps_ = puddle_scale(q, t)
+                pz.hide_render = ps_ <= 1e-4
+                pz.matrix_world = S @ Matrix.Translation((x, y, HH + dz)) @ \
+                    Matrix.Diagonal((max(ps_, 1e-4), max(ps_, 1e-4), 1, 1))
+            n, x, q = beat(t)
+            cx, cy = cells[q]
+            if x < 0.42:
+                z = HH + Z0 * (1 - (x / 0.42) ** 2)
+                dr.hide_render = False
+                dr.matrix_world = S @ Matrix.Translation((cx, cy, z))
+            else:
+                dr.hide_render = True
+                dr.matrix_world = S @ Matrix.Translation((cx, cy, HH)) @ Matrix.Scale(1e-4, 4)
+    _apply(handler)
+    T = N / sc.FPS
+    ev = []
+    for n in range(m):
+        ev.append({"t": round(((0.42 + n) / m % 1.0) * T, 4), "kind": "click", "gain": 0.8})
+        ev.append({"t": round(((0.46 + n) / m % 1.0) * T, 4), "kind": "tick", "gain": 0.4})
+    return ev
+
+
+# --------------------------------------------------------------------------
+# Q. Domino Ring: a wave runs round a ring of dominoes, each tips outward and
+#    springs back; a smaller ring stands on the centre drum. Zoom out.
+# --------------------------------------------------------------------------
+def build_domino_ring(scene, params, N):
+    m = 3
+    k = params.get("k", 3.2)
+    s = 1.0 / k
+    cols = [PRIMARY[c] for c in params.get("colors", ["blue", "red", "yellow"])]
+    _bright_world(scene, sun_rot=(math.radians(40), 0, math.radians(-30)))
+    white = _plastic("DrumWhite", PRIMARY["white"], 0.3)
+    pip = _plastic("Pip", (0.95, 0.95, 0.95), 0.25)
+    ND, RR, DW, DT, DH = int(params.get("dominoes", 12)), 1.35, 0.42, 0.14, 0.8
+    DR_R, DR_H = 0.62, 0.36
+    bpy.ops.mesh.primitive_cylinder_add(vertices=128, radius=1.85, depth=0.12, location=(0, 0, 0.06))
+    o = bpy.context.object
+    _bevel_apply(o, 0.03)
+    base = _finish(o, white)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=DR_R, depth=DR_H, location=(0, 0, 0.12 + DR_H / 2))
+    o = bpy.context.object
+    _bevel_apply(o, 0.04)
+    drum = _finish(o, white)
+    doms = []
+    for j, c in enumerate(cols):
+        # domino with its pivot on the outer bottom edge (x = +DT/2), facing the centre
+        bx = _box((-DT / 2, 0, DH / 2), (DT, DW, DH), 0.035)
+        me = _finish(bx, _plastic(f"Dom{j}", c, 0.2))
+        me.materials.append(pip)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=0.045, location=(-DT - 0.005, 0, DH * 0.7))
+        p1 = bpy.context.object
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=0.045, location=(-DT - 0.005, 0, DH * 0.3))
+        p2 = bpy.context.object
+        dob = bpy.data.objects.new("D", me)
+        scene.collection.objects.link(dob)
+        for pp in (p1, p2):
+            pp.data.materials.clear()
+            pp.data.materials.append(pip)
+        joined = _join([dob, p1, p2])
+        doms.append(joined.data)
+        bpy.data.objects.remove(joined, do_unlink=True)
+    F = Vector((0, 0, (0.12 + DR_H) / (1 - s)))
+    A = math.radians(params.get("tip_deg", 62))
+
+    def tip(q, t):
+        x = (t - q / ND) % 1.0                              # one lap per beat
+        if x < 0.12:
+            return A * sc.ease_back(x / 0.12, 1.1)
+        if x < 0.3:
+            u = (x - 0.12) / 0.18
+            return A * (1 - u * u)
+        return 0.0
+
+    levels = list(range(-6, 4))
+    lv = {}
+    for i in levels:
+        b = bpy.data.objects.new(f"DRb{i}", base)
+        dm = bpy.data.objects.new(f"DRd{i}", drum)
+        scene.collection.objects.link(b)
+        scene.collection.objects.link(dm)
+        ds = []
+        for q in range(ND):
+            o = bpy.data.objects.new(f"DRo{i}_{q}", doms[(i + q) % m])
+            scene.collection.objects.link(o)
+            ds.append(o)
+        lv[i] = (b, dm, ds)
+    pitch = math.radians(params.get("pitch_deg", 48))
+    D0 = params.get("dist", 6.0)
+    C0 = F + Vector((0.3, -math.cos(pitch), math.sin(pitch))).normalized() * D0
+    place_cam = _camera(scene, C0, F, lens=35, fstop0=params.get("fstop", 0.25))
+    scene.camera.data.shift_y = -0.12
+
+    def handler(scn, *_):
+        p = (scn.frame_current % N) / N
+        place_cam(s ** (-m * p))
+        for i, (b, dm, ds) in lv.items():
+            S = _scale_about(F, s ** i)
+            t = m * p + i
+            b.matrix_world = S
+            dm.matrix_world = S
+            for q, o in enumerate(ds):
+                a = 2 * math.pi * q / ND
+                o.matrix_world = S @ Matrix.Rotation(a, 4, "Z") @ Matrix.Translation((RR + DT / 2, 0, 0.12)) @ \
+                    Matrix.Rotation(tip(q, t), 4, "Y")
+    _apply(handler)
+    T = N / sc.FPS
+    ev = []
+    for n in range(m):
+        for q in range(0, ND, 2):
+            ev.append({"t": round(((q / ND + 0.12 + n) / m % 1.0) * T, 4), "kind": "tick", "gain": 0.5})
+    ev.append({"kind": "roll", "gain": 0.08})
+    return ev
+
+
+# --------------------------------------------------------------------------
+# R. Spring Launch: a spring plunger flicks a ball in an arc into a cup at the
+#    back of a block; a smaller block stands on the front pad. Zoom in.
+# --------------------------------------------------------------------------
+def build_spring_launch(scene, params, N):
+    m = 3
+    k = params.get("k", 3.2)
+    s = 1.0 / k
+    cols = [PRIMARY[c] for c in params.get("colors", ["green", "magenta", "orange"])]
+    _bright_world(scene, sun_rot=(math.radians(42), 0, math.radians(-34)))
+    white = _plastic("PadWhite2", PRIMARY["white"], 0.3)
+    metal = sc.mat_principled("SpringMetal", (0.8, 0.82, 0.86), rough=0.2, metal=1.0)
+    BW, BD, BH = 3.0, 2.4, 0.4
+    LX, CX, BY = -1.05, 1.05, 0.65
+    blocks, cups, balls = [], [], []
+    for j, c in enumerate(cols):
+        blocks.append(_finish(_box((0, 0, BH / 2), (BW, BD, BH), 0.06), _plastic(f"SLBlock{j}", c, 0.22)))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=0.32, depth=0.34, location=(0, 0, 0.17))
+        o = bpy.context.object
+        bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=0.25, depth=0.34, location=(0, 0, 0.24))
+        cut = bpy.context.object
+        md = o.modifiers.new("cut", "BOOLEAN")
+        md.object = cut
+        md.operation = "DIFFERENCE"
+        md.solver = "EXACT"
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.modifier_apply(modifier=md.name)
+        bpy.data.objects.remove(cut, do_unlink=True)
+        _bevel_apply(o, 0.03)
+        cups.append(_finish(o, _plastic(f"SLCup{j}", cols[(j + 1) % m], 0.2)))
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=0.15)
+        balls.append(_finish(bpy.context.object, _plastic(f"SLBall{j}", cols[(j + 2) % m], 0.15)))
+    # spring: a helix of small spheres joined into one mesh (unit height, scaled in z)
+    parts = []
+    for q in range(48):
+        a = 2 * math.pi * q / 12
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=6, radius=0.035,
+                                             location=(0.16 * math.cos(a), 0.16 * math.sin(a), q / 47))
+        parts.append(bpy.context.object)
+    spring = _finish(_join(parts), metal)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.22, depth=0.06, location=(0, 0, 0.03))
+    o = bpy.context.object
+    _bevel_apply(o, 0.02)
+    plate = _finish(o, white)
+    pad = _finish(_box((0, 0, 0.05), (1.05, 0.85, 0.1), 0.03), white)
+    PAD = Vector((0, -0.55, BH))
+    F = (PAD + Vector((0, 0, 0.1))) / (1 - s)
+    SH, PEAK = 0.55, float(params.get("arc", 1.8))
+
+    def spring_h(t):
+        x = t - math.floor(t)
+        if x < 0.3:
+            return SH * (1 - 0.55 * (x / 0.3) ** 2)          # loads (compresses)
+        if x < 0.36:
+            u = (x - 0.3) / 0.06
+            return SH * (0.45 + 0.75 * u)                     # fires past rest
+        if x < 0.6:
+            u = (x - 0.36) / 0.24
+            return SH * (1 + 0.2 * math.cos(u * 3 * math.pi) * math.exp(-3 * u))
+        return SH
+
+    def ball(t):
+        x = t - math.floor(t)
+        if x < 0.36:
+            return Vector((LX, BY, BH + spring_h(t) + 0.06 + 0.15)), 1.0
+        if x < 0.78:
+            u = (x - 0.36) / 0.42
+            z0 = BH + SH * 1.2 + 0.21
+            z1 = BH + 0.12 + 0.15
+            z = z0 + (z1 - z0) * u + PEAK * 4 * u * (1 - u)
+            return Vector((LX + (CX - LX) * u, BY, z)), 1.0
+        if x < 0.9:                                           # sinks into the cup
+            u = (x - 0.78) / 0.12
+            return Vector((CX, BY, BH + 0.27 - 0.25 * u)), 1.0 - u
+        u = (x - 0.9) / 0.1                                   # next ball pops up on the plate
+        return Vector((LX, BY, BH + SH + 0.21)), u
+
+    levels = list(range(-4, 6))
+    lv = {}
+    for i in levels:
+        objs = [bpy.data.objects.new(n, me) for n, me in (
+            (f"SLb{i}", blocks[i % m]), (f"SLc{i}", cups[i % m]), (f"SLs{i}", spring),
+            (f"SLp{i}", plate), (f"SLd{i}", pad), (f"SLo{i}", balls[i % m]))]
+        for o in objs:
+            scene.collection.objects.link(o)
+        lv[i] = objs
+    pitch = math.radians(params.get("pitch_deg", 36))
+    D0 = params.get("dist", 5.4)
+    C0 = F + Vector((0.3, -math.cos(pitch), math.sin(pitch))).normalized() * D0
+    place_cam = _camera(scene, C0, F, lens=35, fstop0=params.get("fstop", 0.3))
+    scene.camera.data.shift_y = -0.02
+
+    def handler(scn, *_):
+        p = (scn.frame_current % N) / N
+        place_cam(s ** (m * p))
+        for i, (b, cu, sp, pl, pd, bl) in lv.items():
+            S = _scale_about(F, s ** i)
+            t = m * p - i
+            h = spring_h(t)
+            b.matrix_world = S
+            cu.matrix_world = S @ Matrix.Translation((CX, BY, BH))
+            sp.matrix_world = S @ Matrix.Translation((LX, BY, BH)) @ Matrix.Diagonal((1, 1, h, 1))
+            pl.matrix_world = S @ Matrix.Translation((LX, BY, BH + h))
+            pd.matrix_world = S @ Matrix.Translation(PAD)
+            pos, sc_ = ball(t)
+            bl.hide_render = sc_ <= 1e-4
+            bl.matrix_world = S @ Matrix.Translation(pos) @ Matrix.Scale(max(sc_, 1e-4), 4)
+    _apply(handler)
+    T = N / sc.FPS
+    ev = []
+    for n in range(m):
+        ev.append({"t": round(((0.33 + n) / m % 1.0) * T, 4), "kind": "click", "gain": 0.9})
+        ev.append({"t": round(((0.78 + n) / m % 1.0) * T, 4), "kind": "impact", "gain": 0.7})
+    return ev

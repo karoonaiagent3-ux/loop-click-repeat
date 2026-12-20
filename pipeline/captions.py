@@ -30,6 +30,12 @@ HOOKS = {
                     "The ripple that never ends."],
     "origami_bloom": ["Fold. Bloom. Zoom. Forever.", "Every flower holds a smaller flower.",
                       "The bloom that never ends."],
+    "honeycomb_drip": ["Drip. Dip. Zoom. Forever.", "Every honeycomb holds a smaller one.",
+                       "The honey that never stops."],
+    "domino_ring": ["The wave that never falls.", "Tip. Spring. Zoom out. Forever.",
+                    "A ring around a ring around a ring."],
+    "spring_launch": ["Load. Launch. Zoom. Forever.", "Every shot lands in a smaller world.",
+                      "The launch that never ends."],
     "gear_stack": ["Gears all the way down.", "Click. Turn. Zoom. Forever.",
                    "The gear stack that never ends."],
 }

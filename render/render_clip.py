@@ -9,12 +9,20 @@ import scene_common as sc
 import concepts
 import zoom_loops
 import zoom_loops2
+import zoom_loops3
 
 BUILDERS = {**concepts.BUILDERS, "button_drop": zoom_loops.build_button_drop,
             "tile_slide": zoom_loops.build_tile_slide, "gear_stack": zoom_loops.build_gear_stack,
             "nest_box": zoom_loops2.build_nest_box, "die_tumble": zoom_loops2.build_die_tumble,
             "peg_pop": zoom_loops2.build_peg_pop,
-            "brick_snap": zoom_loops2.build_brick_snap, "newton_cradle": zoom_loops2.build_newton_cradle}
+            "brick_snap": zoom_loops2.build_brick_snap, "newton_cradle": zoom_loops2.build_newton_cradle,
+            "ferris_wheel": zoom_loops3.build_ferris_wheel,
+            "cake_turntable": zoom_loops3.build_cake_turntable,
+            "tiny_planets": zoom_loops3.build_tiny_planets,
+            "spiral_steps": zoom_loops3.build_spiral_steps,
+            "stamp_press": zoom_loops3.build_stamp_press,
+            "ripple_pool": zoom_loops3.build_ripple_pool,
+            "origami_bloom": zoom_loops3.build_origami_bloom}
 
 
 def main():

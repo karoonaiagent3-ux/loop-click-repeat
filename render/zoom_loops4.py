@@ -675,6 +675,28 @@ def build_gyro_rings(scene, params, N):
     D0 = params.get("dist", 1.18)
     C0 = F + Vector((0.35, -math.cos(pitch), math.sin(pitch))).normalized() * D0
     place_cam = _camera(scene, C0, F, lens=20, fstop0=params.get("fstop", 0.6))
+    # The camera crosses each ring's sphere once per level, at a fixed local phase.
+    # Pick constant phase offsets so every ring is far from the camera's line of
+    # sight at its crossing (otherwise a ring sweeps through the lens: black frames).
+    cdir = (C0 - F).normalized()
+    tq = [math.log(D0 / r) / math.log(k) for r in radii]
+
+    def rings_at(t, ph):
+        A = Matrix.Rotation(2 * math.pi * sp[0] * t + ph[0], 3, "Z")
+        B = A @ Matrix.Rotation(2 * math.pi * sp[1] * t + ph[1], 3, "X")
+        C = B @ Matrix.Rotation(2 * math.pi * sp[2] * t + ph[2], 3, "Z")
+        return A, B, C
+
+    def clearance(ph):
+        worst = 9.0
+        for q, tc in enumerate(tq):
+            M = rings_at(tc, ph)[q]
+            nrm = M @ (Vector((0, 0, 1)) if q == 1 else Vector((0, 1, 0)))
+            worst = min(worst, abs(nrm.dot(cdir)))
+        return worst
+    grid = [math.pi * n / 24 for n in range(24)]
+    phase = max(((a0, a1, 0.0) for a0 in grid for a1 in grid), key=clearance)
+    phase = max(((phase[0], phase[1], a2) for a2 in grid), key=clearance)
 
     def handler(scn, *_):
         p = (scn.frame_current % N) / N
@@ -682,9 +704,8 @@ def build_gyro_rings(scene, params, N):
         for i, (r1, r2, r3, pn) in lv.items():
             S = _scale_about(F, s ** i)
             t = m * p - i
-            A = S @ Matrix.Rotation(2 * math.pi * sp[0] * t, 4, "Z")
-            B = A @ Matrix.Rotation(2 * math.pi * sp[1] * t, 4, "X")
-            C = B @ Matrix.Rotation(2 * math.pi * sp[2] * t, 4, "Z")
+            A3, B3, C3 = rings_at(t, phase)
+            A, B, C = S @ A3.to_4x4(), S @ B3.to_4x4(), S @ C3.to_4x4()
             r1.matrix_world = A
             pn.matrix_world = A
             r2.matrix_world = B

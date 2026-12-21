@@ -11,6 +11,7 @@ import zoom_loops
 import zoom_loops2
 import zoom_loops3
 import zoom_loops4
+import loop_formats
 
 BUILDERS = {**concepts.BUILDERS, "button_drop": zoom_loops.build_button_drop,
             "tile_slide": zoom_loops.build_tile_slide, "gear_stack": zoom_loops.build_gear_stack,
@@ -46,7 +47,15 @@ BUILDERS = {**concepts.BUILDERS, "button_drop": zoom_loops.build_button_drop,
             "carousel": zoom_loops4.build_carousel,
             "gumball_machine": zoom_loops4.build_gumball_machine,
             "cube_unfold": zoom_loops4.build_cube_unfold,
-            "cup_shuffle": zoom_loops4.build_cup_shuffle}
+            "cup_shuffle": zoom_loops4.build_cup_shuffle,
+            "morph_shape": loop_formats.build_morph_shape,
+            "endless_stairs": loop_formats.build_endless_stairs,
+            "portal_drop": loop_formats.build_portal_drop,
+            "fill_drain": loop_formats.build_fill_drain,
+            "shatter_glass": loop_formats.build_shatter_glass,
+            "slice_rejoin": loop_formats.build_slice_rejoin,
+            "colour_sort": loop_formats.build_colour_sort,
+            "paper_fold": loop_formats.build_paper_fold}
 
 
 def _is_black(path):

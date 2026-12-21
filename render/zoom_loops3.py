@@ -1098,3 +1098,401 @@ def build_spring_launch(scene, params, N):
         ev.append({"t": round(((0.33 + n) / m % 1.0) * T, 4), "kind": "click", "gain": 0.9})
         ev.append({"t": round(((0.78 + n) / m % 1.0) * T, 4), "kind": "impact", "gain": 0.7})
     return ev
+
+
+# --------------------------------------------------------------------------
+# S. Capsule Split: three gacha capsules around a centre pedestal pop open one
+#    after another (top half pops up and twists, a star peeks out); a smaller
+#    set stands on the pedestal. Zoom out.
+# --------------------------------------------------------------------------
+def build_capsule_split(scene, params, N):
+    m = 3
+    k = params.get("k", 3.2)
+    s = 1.0 / k
+    cols = [PRIMARY[c] for c in params.get("colors", ["red", "blue", "yellow"])]
+    _bright_world(scene, sun_rot=(math.radians(42), 0, math.radians(30)))
+    white = _plastic("CapWhite", PRIMARY["white"], 0.3)
+    star_m = sc.mat_principled("Star", (1.0, 0.8, 0.1), rough=0.3, emission=(1.0, 0.75, 0.1), emission_strength=1.5)
+    CR, RING_R, PH = 0.42, 1.05, 0.4
+    bases = []
+    for j, c in enumerate(cols):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=128, radius=1.75, depth=0.14, location=(0, 0, 0.07))
+        o = bpy.context.object
+        _bevel_apply(o, 0.03)
+        bases.append(_finish(o, _plastic(f"CapBase{j}", cols[(j + 2) % m], 0.25)))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=0.58, depth=PH, location=(0, 0, 0.14 + PH / 2))
+    o = bpy.context.object
+    _bevel_apply(o, 0.04)
+    ped = _finish(o, white)
+    bottoms, tops = [], []
+    for j, c in enumerate(cols):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=CR, location=(0, 0, CR))
+        o = bpy.context.object
+        bpy.ops.mesh.primitive_cube_add(size=2 * CR + 0.1, location=(0, 0, CR + CR + 0.05))
+        cut = bpy.context.object
+        md = o.modifiers.new("cut", "BOOLEAN")
+        md.object = cut
+        md.operation = "DIFFERENCE"
+        md.solver = "EXACT"
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.modifier_apply(modifier=md.name)
+        bpy.data.objects.remove(cut, do_unlink=True)
+        bottoms.append(_finish(o, _plastic(f"CapBot{j}", c, 0.2)))
+        # top half: hinge at the back edge (local origin), dome toward -y
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=CR, location=(0, -CR, 0))
+        o = bpy.context.object
+        bpy.ops.mesh.primitive_cube_add(size=2 * CR + 0.1, location=(0, -CR, -CR - 0.05))
+        cut = bpy.context.object
+        md = o.modifiers.new("cut", "BOOLEAN")
+        md.object = cut
+        md.operation = "DIFFERENCE"
+        md.solver = "EXACT"
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.modifier_apply(modifier=md.name)
+        bpy.data.objects.remove(cut, do_unlink=True)
+        tops.append(_finish(o, _plastic(f"CapTop{j}", tuple(0.5 * v + 0.45 for v in c), 0.15)))
+    # a five-point star, standing up, base at origin
+    verts = []
+    for q in range(10):
+        a = math.pi / 2 + q * math.pi / 5
+        r = 0.2 if q % 2 == 0 else 0.085
+        verts.append((r * math.cos(a), 0.0, 0.2 + r * math.sin(a)))
+    me = bpy.data.meshes.new("StarM")
+    me.from_pydata(verts, [], [tuple(range(10))])
+    me.update()
+    so = bpy.data.objects.new("StarO", me)
+    scene.collection.objects.link(so)
+    sol = so.modifiers.new("sol", "SOLIDIFY")
+    sol.thickness = 0.06
+    bpy.context.view_layer.objects.active = so
+    bpy.ops.object.modifier_apply(modifier=sol.name)
+    star = _finish(so, star_m, 10)
+    F = Vector((0, 0, (0.14 + PH) / (1 - s)))
+    starts = (0.05, 0.38, 0.71)
+    OPEN = math.radians(params.get("open_deg", 105))
+
+    def lid(q, t):
+        x = (t - starts[q]) % 1.0
+        if x < 0.08:
+            return OPEN * sc.ease_back(x / 0.08, 1.4), min(1.0, x / 0.08)
+        if x < 0.2:
+            return OPEN, 1.0
+        if x < 0.3:
+            u = (x - 0.2) / 0.1
+            return OPEN * (1 - u * u), 1.0 - u
+        return 0.0, 0.0
+
+    levels = list(range(-6, 4))
+    lv = {}
+    for i in levels:
+        b = bpy.data.objects.new(f"CSb{i}", bases[i % m])
+        pd = bpy.data.objects.new(f"CSp{i}", ped)
+        scene.collection.objects.link(b)
+        scene.collection.objects.link(pd)
+        caps = []
+        for q in range(3):
+            bo = bpy.data.objects.new(f"CSo{i}_{q}", bottoms[(i + q) % m])
+            tp = bpy.data.objects.new(f"CSt{i}_{q}", tops[(i + q) % m])
+            st = bpy.data.objects.new(f"CSs{i}_{q}", star)
+            for o in (bo, tp, st):
+                scene.collection.objects.link(o)
+            caps.append((bo, tp, st))
+        lv[i] = (b, pd, caps)
+    pitch = math.radians(params.get("pitch_deg", 44))
+    D0 = params.get("dist", 6.0)
+    C0 = F + Vector((0.3, -math.cos(pitch), math.sin(pitch))).normalized() * D0
+    place_cam = _camera(scene, C0, F, lens=35, fstop0=params.get("fstop", 0.25))
+    scene.camera.data.shift_y = -0.1
+
+    def handler(scn, *_):
+        p = (scn.frame_current % N) / N
+        place_cam(s ** (-m * p))
+        for i, (b, pd, caps) in lv.items():
+            S = _scale_about(F, s ** i)
+            t = m * p + i
+            b.matrix_world = S
+            pd.matrix_world = S
+            for q, (bo, tp, st) in enumerate(caps):
+                a = math.radians(90 + 120 * q)
+                P = S @ Matrix.Translation((RING_R * math.cos(a), RING_R * math.sin(a), 0.14)) @ \
+                    Matrix.Rotation(a + math.pi / 2, 4, "Z")
+                ang, rise = lid(q, t)
+                bo.matrix_world = P
+                f_ = ang / OPEN                                   # lid pops straight up and twists
+                tp.matrix_world = P @ Matrix.Translation((0, 0, CR + 0.34 * f_)) @ \
+                    Matrix.Rotation(f_ * math.pi / 2, 4, "Z") @ Matrix.Translation((0, CR, 0))
+                st.hide_render = rise <= 1e-3
+                st.matrix_world = P @ Matrix.Translation((0, 0, CR * 0.6 + 0.25 * rise)) @ \
+                    Matrix.Rotation(-(a + math.pi / 2), 4, "Z") @ Matrix.Scale(max(rise, 1e-3), 4)
+    _apply(handler)
+    T = N / sc.FPS
+    ev = []
+    for n in range(m):
+        for st0 in starts:
+            ev.append({"t": round(((st0 + n) / m % 1.0) * T, 4), "kind": "click", "gain": 0.9})
+            ev.append({"t": round(((st0 + 0.3 + n) / m % 1.0) * T, 4), "kind": "tick", "gain": 0.5})
+    ev.append({"kind": "roll", "gain": 0.07})
+    return ev
+
+
+# --------------------------------------------------------------------------
+# T. Marble Funnel: a marble spirals down a wide funnel and drops into a hole by
+#    the centre column; a smaller funnel sits on the column. Zoom in.
+# --------------------------------------------------------------------------
+def build_marble_funnel(scene, params, N):
+    m = 3
+    k = params.get("k", 3.0)
+    s = 1.0 / k
+    cols = [PRIMARY[c] for c in params.get("colors", ["magenta", "lime", "blue"])]
+    _bright_world(scene, sun_rot=(math.radians(46), 0, math.radians(-28)))
+    white = _plastic("ColW", PRIMARY["white"], 0.3)
+    R0, R1, Z0, Z1, COL_R, COL_H, MR = 1.75, 0.72, 0.78, 0.12, 0.58, 0.8, 0.16
+    funnels, marbles = [], []
+    for j, c in enumerate(cols):
+        verts, faces = [], []
+        seg = 128
+        rings = [(R0 + 0.08, Z0 + 0.06), (R0, Z0), (R1, Z1), (R1, 0.08), (R0 + 0.08, 0.08)]
+        for (r, z) in rings:
+            for q in range(seg):
+                a = 2 * math.pi * q / seg
+                verts.append((r * math.cos(a), r * math.sin(a), z))
+        for ri in range(len(rings)):
+            r2 = (ri + 1) % len(rings)
+            for q in range(seg):
+                q2 = (q + 1) % seg
+                faces.append((ri * seg + q, ri * seg + q2, r2 * seg + q2, r2 * seg + q))
+        me = bpy.data.meshes.new(f"Funnel{j}")
+        me.from_pydata(verts, [], faces)
+        me.update()
+        fo = bpy.data.objects.new(f"FunnelO{j}", me)
+        scene.collection.objects.link(fo)
+        bpy.context.view_layer.objects.active = fo
+        _bevel_apply(fo, 0.02, 2)
+        funnels.append(_finish(fo, _plastic(f"FunnelMat{j}", c, 0.25), 50))
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=MR)
+        marbles.append(_finish(bpy.context.object, sc.mat_principled(f"Marble{j}", cols[(j + 1) % m],
+                                                                     rough=0.05, coat=1.0)))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=COL_R, depth=COL_H, location=(0, 0, COL_H / 2))
+    o = bpy.context.object
+    _bevel_apply(o, 0.04)
+    column = _finish(o, white)
+    F = Vector((0, 0, COL_H / (1 - s)))
+    TURNS = float(params.get("turns", 2.5))
+
+    def marble(t):
+        x = t - math.floor(t)
+        if x < 0.06:                                        # appears at the rim
+            u = x / 0.06
+            r, a, sc_ = R0 - 0.15, 0.0, u
+            dz = 0.0
+        elif x < 0.86:
+            u = (x - 0.06) / 0.8
+            e = u ** 1.6                                    # speeds up as it falls in
+            r = (R0 - 0.15) + ((R1 + 0.12) - (R0 - 0.15)) * e
+            a = 2 * math.pi * TURNS * e
+            sc_, dz = 1.0, 0.0
+        else:                                               # drops through the hole
+            u = (x - 0.86) / 0.14
+            r, a = R1 + 0.12, 2 * math.pi * TURNS
+            sc_, dz = 1.0 - u, -0.3 * u
+        zr = Z0 + (Z1 - Z0) * (R0 - r) / (R0 - R1)
+        return Vector((r * math.cos(a), r * math.sin(a), zr + MR + dz)), sc_
+
+    levels = list(range(-4, 6))
+    lv = {}
+    for i in levels:
+        f = bpy.data.objects.new(f"MFf{i}", funnels[i % m])
+        c = bpy.data.objects.new(f"MFc{i}", column)
+        mb = bpy.data.objects.new(f"MFm{i}", marbles[i % m])
+        for o in (f, c, mb):
+            scene.collection.objects.link(o)
+        lv[i] = (f, c, mb)
+    pitch = math.radians(params.get("pitch_deg", 50))
+    D0 = params.get("dist", 5.2)
+    C0 = F + Vector((0.3, -math.cos(pitch), math.sin(pitch))).normalized() * D0
+    place_cam = _camera(scene, C0, F, lens=35, fstop0=params.get("fstop", 0.3))
+    scene.camera.data.shift_y = -0.08
+
+    def handler(scn, *_):
+        p = (scn.frame_current % N) / N
+        place_cam(s ** (m * p))
+        for i, (f, c, mb) in lv.items():
+            S = _scale_about(F, s ** i)
+            t = m * p - i
+            f.matrix_world = S
+            c.matrix_world = S
+            pos, sc_ = marble(t)
+            mb.hide_render = sc_ <= 1e-3
+            mb.matrix_world = S @ Matrix.Translation(pos) @ Matrix.Scale(max(sc_, 1e-3), 4)
+    _apply(handler)
+    T = N / sc.FPS
+    ev = [{"kind": "roll", "gain": 0.22}]
+    for n in range(m):
+        ev.append({"t": round(((0.88 + n) / m % 1.0) * T, 4), "kind": "click", "gain": 0.8})
+    return ev
+
+
+# --------------------------------------------------------------------------
+# U. Piano Wave: keys of a toy piano press down in a rippling arpeggio; a smaller
+#    piano stands on the white lid behind the keys. Zoom out.
+# --------------------------------------------------------------------------
+def build_piano_wave(scene, params, N):
+    m = 3
+    k = params.get("k", 3.0)
+    s = 1.0 / k
+    cols = [PRIMARY[c] for c in params.get("colors", ["blue", "red", "green"])]
+    _bright_world(scene, sun_rot=(math.radians(44), 0, math.radians(26)))
+    ivory = _plastic("Ivory", (0.93, 0.92, 0.88), 0.25)
+    ebony = _plastic("Ebony", (0.04, 0.04, 0.05), 0.2)
+    lid_w = _plastic("LidWhite", PRIMARY["white"], 0.3)
+    NW, KW = 10, 0.3
+    BW = NW * KW + 0.3
+    bodies = [_finish(_box((0, 0, 0.25), (BW, 1.9, 0.5), 0.06), _plastic(f"PianoBody{j}", c, 0.22))
+              for j, c in enumerate(cols)]
+    lid = _finish(_box((0, 0, 0.06), (BW - 0.2, 0.86, 0.12), 0.03), lid_w)
+    wkey = _finish(_box((0, -0.45, 0.07), (KW - 0.03, 0.9, 0.14), 0.025), ivory)
+    bkey = _finish(_box((0, -0.28, 0.2), (KW * 0.55, 0.56, 0.14), 0.02), ebony)
+    LID = Vector((0, 0.45, 0.5))
+    F = (LID + Vector((0, 0, 0.12))) / (1 - s)
+    black_at = [0, 1, 3, 4, 5, 7, 8]                         # black key after these white keys
+    order = list(range(NW)) + list(range(NW - 2, 0, -1))     # up and back down
+
+    def press(q, t, n_keys):
+        x = (t % 1.0) * len(order)
+        d = 0.0
+        for idx, kq in enumerate(order):
+            if kq != q:
+                continue
+            y = (x - idx) % len(order)
+            if y < 1.6:
+                d = max(d, math.sin(math.pi * y / 1.6))
+        return -0.09 * d
+
+    levels = list(range(-6, 4))
+    lv = {}
+    for i in levels:
+        b = bpy.data.objects.new(f"PWb{i}", bodies[i % m])
+        ld = bpy.data.objects.new(f"PWl{i}", lid)
+        scene.collection.objects.link(b)
+        scene.collection.objects.link(ld)
+        ws = []
+        for q in range(NW):
+            o = bpy.data.objects.new(f"PWw{i}_{q}", wkey)
+            scene.collection.objects.link(o)
+            ws.append(o)
+        bs = []
+        for q in black_at:
+            o = bpy.data.objects.new(f"PWk{i}_{q}", bkey)
+            scene.collection.objects.link(o)
+            bs.append((q, o))
+        lv[i] = (b, ld, ws, bs)
+    pitch = math.radians(params.get("pitch_deg", 46))
+    D0 = params.get("dist", 6.4)
+    C0 = F + Vector((0.25, -math.cos(pitch), math.sin(pitch))).normalized() * D0
+    place_cam = _camera(scene, C0, F, lens=35, fstop0=params.get("fstop", 0.25))
+    scene.camera.data.shift_y = -0.14
+
+    def handler(scn, *_):
+        p = (scn.frame_current % N) / N
+        place_cam(s ** (-m * p))
+        for i, (b, ld, ws, bs) in lv.items():
+            S = _scale_about(F, s ** i)
+            t = m * p + i
+            b.matrix_world = S
+            ld.matrix_world = S @ Matrix.Translation(LID)
+            for q, o in enumerate(ws):
+                x = (q - (NW - 1) / 2) * KW
+                o.matrix_world = S @ Matrix.Translation((x, 0.0, 0.5 + press(q, t, NW)))
+            for q, o in bs:
+                x = (q - (NW - 1) / 2) * KW + KW / 2
+                o.matrix_world = S @ Matrix.Translation((x, 0.0, 0.5))
+    _apply(handler)
+    T = N / sc.FPS
+    ev = []
+    L = len(order)
+    for n in range(m):
+        for idx in range(L):
+            ev.append({"t": round(((idx / L + n) / m % 1.0) * T, 4), "kind": "tick", "gain": 0.45})
+    ev.append({"kind": "roll", "gain": 0.06})
+    return ev
+
+
+# --------------------------------------------------------------------------
+# V. Jelly Stack: four jelly cubes on a cake stand wobble one after another; a
+#    smaller stand sits on the centre post. Zoom in.
+# --------------------------------------------------------------------------
+def build_jelly_stack(scene, params, N):
+    m = 3
+    k = params.get("k", 3.2)
+    s = 1.0 / k
+    cols = [PRIMARY[c] for c in params.get("colors", ["lime", "magenta", "orange"])]
+    _bright_world(scene, sun_rot=(math.radians(40), 0, math.radians(-30)))
+    white = _plastic("StandW", PRIMARY["white"], 0.3)
+    PR, PT, POST_R, POST_H, JS = 1.7, 0.1, 0.5, 0.55, 0.62
+    bpy.ops.mesh.primitive_cylinder_add(vertices=128, radius=PR, depth=PT, location=(0, 0, PT / 2))
+    o = bpy.context.object
+    _bevel_apply(o, 0.03)
+    plate = _finish(o, white)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=POST_R, depth=POST_H, location=(0, 0, PT + POST_H / 2))
+    o = bpy.context.object
+    _bevel_apply(o, 0.04)
+    post = _finish(o, white)
+    jellies = []
+    for j, c in enumerate(cols):
+        jm = sc.mat_principled(f"Jelly{j}", c, rough=0.08, coat=1.0)
+        jellies.append(_finish(_box((0, 0, JS / 2), (JS, JS, JS), 0.14), jm))
+    F = Vector((0, 0, (PT + POST_H) / (1 - s)))
+    starts = (0.0, 0.25, 0.5, 0.75)
+    AMP = float(params.get("wobble", 0.32))
+
+    def wobble(q, t):
+        x = (t - starts[q]) % 1.0
+        if x > 0.6:
+            return 0.0, 1.0
+        u = x / 0.6
+        env = math.exp(-4.5 * u) * math.sin(math.pi * min(u / 0.08, 1.0) * 0.5) * (1 - u) ** 0.5
+        w = math.sin(u * 7 * math.pi)
+        return AMP * env * w, 1.0 - 0.12 * env * math.cos(u * 7 * math.pi)
+
+    levels = list(range(-4, 6))
+    lv = {}
+    for i in levels:
+        pl = bpy.data.objects.new(f"JSp{i}", plate)
+        po = bpy.data.objects.new(f"JSo{i}", post)
+        scene.collection.objects.link(pl)
+        scene.collection.objects.link(po)
+        js = []
+        for q in range(4):
+            o = bpy.data.objects.new(f"JSj{i}_{q}", jellies[(i + q) % m])
+            scene.collection.objects.link(o)
+            js.append(o)
+        lv[i] = (pl, po, js)
+    pitch = math.radians(params.get("pitch_deg", 40))
+    D0 = params.get("dist", 5.0)
+    C0 = F + Vector((0.3, -math.cos(pitch), math.sin(pitch))).normalized() * D0
+    place_cam = _camera(scene, C0, F, lens=35, fstop0=params.get("fstop", 0.3))
+    scene.camera.data.shift_y = -0.1
+    RJ = 1.12
+
+    def handler(scn, *_):
+        p = (scn.frame_current % N) / N
+        place_cam(s ** (m * p))
+        for i, (pl, po, js) in lv.items():
+            S = _scale_about(F, s ** i)
+            t = m * p - i
+            pl.matrix_world = S
+            po.matrix_world = S
+            for q, o in enumerate(js):
+                a = math.radians(45 + 90 * q)
+                sh, sq = wobble(q, t)
+                shear = Matrix(((1, 0, sh, 0), (0, 1, 0, 0), (0, 0, sq, 0), (0, 0, 0, 1)))
+                o.matrix_world = S @ Matrix.Translation((RJ * math.cos(a), RJ * math.sin(a), PT)) @ \
+                    Matrix.Rotation(a, 4, "Z") @ shear @ Matrix.Rotation(-a, 4, "Z")
+    _apply(handler)
+    T = N / sc.FPS
+    ev = []
+    for n in range(m):
+        for st0 in starts:
+            ev.append({"t": round(((st0 + n) / m % 1.0) * T, 4), "kind": "tick", "gain": 0.55})
+    ev.append({"kind": "roll", "gain": 0.07})
+    return ev

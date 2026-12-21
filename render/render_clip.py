@@ -25,7 +25,11 @@ BUILDERS = {**concepts.BUILDERS, "button_drop": zoom_loops.build_button_drop,
             "origami_bloom": zoom_loops3.build_origami_bloom,
             "honeycomb_drip": zoom_loops3.build_honeycomb_drip,
             "domino_ring": zoom_loops3.build_domino_ring,
-            "spring_launch": zoom_loops3.build_spring_launch}
+            "spring_launch": zoom_loops3.build_spring_launch,
+            "capsule_split": zoom_loops3.build_capsule_split,
+            "marble_funnel": zoom_loops3.build_marble_funnel,
+            "piano_wave": zoom_loops3.build_piano_wave,
+            "jelly_stack": zoom_loops3.build_jelly_stack}
 
 
 def main():

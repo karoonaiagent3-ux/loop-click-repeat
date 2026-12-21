@@ -49,6 +49,17 @@ BUILDERS = {**concepts.BUILDERS, "button_drop": zoom_loops.build_button_drop,
             "cup_shuffle": zoom_loops4.build_cup_shuffle}
 
 
+def _is_black(path):
+    img = bpy.data.images.load(path, check_existing=False)
+    try:
+        px = img.pixels[:]
+        step = max(4, (len(px) // 4 // 2000) * 4)
+        vals = [px[n] + px[n + 1] + px[n + 2] for n in range(0, len(px) - 3, step)]
+        return sum(vals) / (3 * len(vals)) < 0.01
+    finally:
+        bpy.data.images.remove(img)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("concept")
@@ -76,6 +87,14 @@ def main():
         scene.frame_set(f)
         scene.render.filepath = os.path.join(a.out, "frames", f"{f:04d}.png")
         bpy.ops.render.render(write_still=True)
+        seed0 = scene.cycles.seed
+        for retry in range(2):                           # a rare all-black frame (NaN spread by the
+            if not _is_black(scene.render.filepath):     # denoiser) re-renders with another seed
+                break
+            print(f"frame {f} came out black: re-render {retry + 1}", flush=True)
+            scene.cycles.seed = seed0 + 101 * (retry + 1)
+            bpy.ops.render.render(write_still=True)
+        scene.cycles.seed = seed0
     print(json.dumps({"frames": len(rng), "seconds": round(time.time() - t0, 1)}), flush=True)
     # frame handlers (zoom loops) can crash bpy's teardown after all frames are saved: exit hard
     bpy.app.handlers.frame_change_pre.clear()

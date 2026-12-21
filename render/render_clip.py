@@ -10,6 +10,7 @@ import concepts
 import zoom_loops
 import zoom_loops2
 import zoom_loops3
+import zoom_loops4
 
 BUILDERS = {**concepts.BUILDERS, "button_drop": zoom_loops.build_button_drop,
             "tile_slide": zoom_loops.build_tile_slide, "gear_stack": zoom_loops.build_gear_stack,
@@ -29,7 +30,15 @@ BUILDERS = {**concepts.BUILDERS, "button_drop": zoom_loops.build_button_drop,
             "capsule_split": zoom_loops3.build_capsule_split,
             "marble_funnel": zoom_loops3.build_marble_funnel,
             "piano_wave": zoom_loops3.build_piano_wave,
-            "jelly_stack": zoom_loops3.build_jelly_stack}
+            "jelly_stack": zoom_loops3.build_jelly_stack,
+            "pendulum_clock": zoom_loops4.build_pendulum_clock,
+            "seesaw_hop": zoom_loops4.build_seesaw_hop,
+            "drawer_cabinet": zoom_loops4.build_drawer_cabinet,
+            "metronome": zoom_loops4.build_metronome,
+            "windmill_hill": zoom_loops4.build_windmill_hill,
+            "pinwheel_garden": zoom_loops4.build_pinwheel_garden,
+            "hourglass_flip": zoom_loops4.build_hourglass_flip,
+            "abacus_beads": zoom_loops4.build_abacus_beads}
 
 
 def main():

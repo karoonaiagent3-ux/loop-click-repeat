@@ -226,6 +226,13 @@ LIBRARY = {
         "durations": [8.0],
         "camera": "continuous zoom out",
     },
+    "gyro_rings": {
+        "objects": ["gimbal rings", "pivot pins"],
+        "event_seq": ["turn", "cross turn", "turn", "zoom in"],
+        "variants": {"k": [1.9, 2.0, 2.1], "pitch_deg": [18, 24, 30], "spin": [0.25, 0.5]},
+        "durations": [8.0],
+        "camera": "continuous zoom in",
+    },
     "lighthouse_beam": {
         "objects": ["lighthouses", "island trays"],
         "event_seq": ["beam sweep", "waves", "beam sweep", "zoom out"],

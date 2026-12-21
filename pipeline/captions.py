@@ -60,6 +60,8 @@ HOOKS = {
                        "The hourglass that never runs out."],
     "abacus_beads": ["Slide. Click. Zoom. Forever.", "An abacus on an abacus.",
                      "The count that never ends."],
+    "gyro_rings": ["Rings inside rings. Forever.", "Turn. Cross. Zoom. Forever.",
+                   "The gyroscope that never ends."],
     "lighthouse_beam": ["Sweep. Sweep. Zoom. Forever.", "A lighthouse on a lighthouse island.",
                         "The light that never goes out."],
     "folding_fan": ["Open. Snap. Zoom. Forever.", "A fan in front of a fan.",

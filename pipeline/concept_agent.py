@@ -198,6 +198,27 @@ LIBRARY = {
         "durations": [8.0],
         "camera": "continuous zoom out",
     },
+    "windmill_hill": {
+        "objects": ["windmills", "round hills"],
+        "event_seq": ["sails turn", "breeze", "sails turn", "zoom out"],
+        "variants": {"k": [3.0, 3.2, 3.4], "pitch_deg": [20, 24, 28], "turns": [0.25, 0.5]},
+        "durations": [8.0],
+        "camera": "continuous zoom out",
+    },
+    "pinwheel_garden": {
+        "objects": ["pinwheels", "flowerpots"],
+        "event_seq": ["spin", "spin", "spin", "zoom in"],
+        "variants": {"k": [3.0, 3.2, 3.4], "pitch_deg": [34, 38, 42]},
+        "durations": [8.0],
+        "camera": "continuous zoom in",
+    },
+    "abacus_beads": {
+        "objects": ["abacus frames", "beads"],
+        "event_seq": ["slide", "click", "slide back", "zoom out"],
+        "variants": {"k": [3.0, 3.2, 3.4], "pitch_deg": [16, 20, 24]},
+        "durations": [8.0],
+        "camera": "continuous zoom out",
+    },
     "gear_stack": {
         "objects": ["ratchet gears", "hub"],
         "event_seq": ["notch turn", "click", "counter-turn", "zoom in"],

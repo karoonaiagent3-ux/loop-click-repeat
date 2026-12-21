@@ -38,7 +38,15 @@ BUILDERS = {**concepts.BUILDERS, "button_drop": zoom_loops.build_button_drop,
             "windmill_hill": zoom_loops4.build_windmill_hill,
             "pinwheel_garden": zoom_loops4.build_pinwheel_garden,
             "hourglass_flip": zoom_loops4.build_hourglass_flip,
-            "abacus_beads": zoom_loops4.build_abacus_beads}
+            "abacus_beads": zoom_loops4.build_abacus_beads,
+            "gyro_rings": zoom_loops4.build_gyro_rings,
+            "lighthouse_beam": zoom_loops4.build_lighthouse_beam,
+            "folding_fan": zoom_loops4.build_folding_fan,
+            "zigzag_run": zoom_loops4.build_zigzag_run,
+            "carousel": zoom_loops4.build_carousel,
+            "gumball_machine": zoom_loops4.build_gumball_machine,
+            "cube_unfold": zoom_loops4.build_cube_unfold,
+            "cup_shuffle": zoom_loops4.build_cup_shuffle}
 
 
 def main():

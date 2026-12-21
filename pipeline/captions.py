@@ -52,6 +52,12 @@ HOOKS = {
                        "The drawers that never end."],
     "metronome": ["Tick. Tick. Zoom. Forever.", "A metronome on a metronome.",
                   "The beat that never stops."],
+    "windmill_hill": ["Turn. Turn. Zoom. Forever.", "A windmill on a windmill hill.",
+                      "The breeze that never ends."],
+    "pinwheel_garden": ["Spin. Spin. Zoom. Forever.", "A garden inside a garden.",
+                        "The pinwheels that never stop."],
+    "abacus_beads": ["Slide. Click. Zoom. Forever.", "An abacus on an abacus.",
+                     "The count that never ends."],
     "gear_stack": ["Gears all the way down.", "Click. Turn. Zoom. Forever.",
                    "The gear stack that never ends."],
 }

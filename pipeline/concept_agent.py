@@ -346,21 +346,36 @@ LIBRARY = {
         "durations": [8.0],
         "camera": "continuous zoom in",
     },
-    # Longer "one clip, one question" stages (render/story_loops.py). story=True: planned first.
+    # Longer "one clip, one question" stages (render/story_loops.py, story_loops2.py). story=batch number: planned first, in batch order.
     "cup_guess": {
         "objects": ["three cups", "a hidden ball"],
         "event_seq": ["cover", "shuffle", "faster shuffle", "wrong cup", "right cup"],
-        "variants": {}, "durations": [16.0], "camera": "slow drift, push in", "story": True,
+        "variants": {}, "durations": [16.0], "camera": "slow drift, push in", "story": 1,
     },
     "glass_dare": {
         "objects": ["glass tumbler", "shards"],
         "event_seq": ["small drop", "crack", "shatter", "reassemble"],
-        "variants": {}, "durations": [12.8], "camera": "slow drift, rise and fall", "story": True,
+        "variants": {}, "durations": [12.8], "camera": "slow drift, rise and fall", "story": 1,
     },
     "domino_giant": {
         "objects": ["ten growing dominoes", "ball"],
         "event_seq": ["tap", "chain", "giant rocks", "giant falls", "stand up"],
-        "variants": {}, "durations": [16.0], "camera": "pull back along the row", "story": True,
+        "variants": {}, "durations": [16.0], "camera": "pull back along the row", "story": 1,
+    },
+    "balloon_pop": {
+        "objects": ["balloon", "hand pump", "needles", "confetti"],
+        "event_seq": ["pump", "leak", "pump faster", "pop", "suck back"],
+        "variants": {}, "durations": [12.8], "camera": "slow drift, push in", "story": 2,
+    },
+    "tower_knock": {
+        "objects": ["round figure", "stacked discs", "mallet"],
+        "event_seq": ["knock", "drop", "feint", "last knock", "restack"],
+        "variants": {}, "durations": [16.0], "camera": "slow drift", "story": 2,
+    },
+    "marble_race": {
+        "objects": ["four marbles", "race board"],
+        "event_seq": ["gate", "lead changes", "comeback", "flag", "roll back"],
+        "variants": {}, "durations": [16.0], "camera": "follows the pack", "story": 2,
     },
 }
 
@@ -422,7 +437,7 @@ def plan_day(date_str, history, n=3, min_distance=4):
     used = used_mechanisms(history)
     mechs = [mm for mm in LIBRARY if mm not in used]
     rng.shuffle(mechs)
-    mechs.sort(key=lambda mm: not LIBRARY[mm].get("story"))        # longer story stages first (stable sort)
+    mechs.sort(key=lambda mm: LIBRARY[mm].get("story", 99))        # story batches first, in order (stable sort)
     out, used_palettes = [], set()
     for mech in mechs:
         if len(out) == n:

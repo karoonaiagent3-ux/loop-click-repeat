@@ -386,9 +386,12 @@ def distance(a, b):
 # published before the rule was enforced in code.
 RETIRED = {"button_drop", "tile_slide", "gear_stack"}
 
+# Kept out of the daily 8 s queue while longer versions are piloted (owner, 2026-12-29).
+ON_HOLD = {"cup_shuffle", "shatter_glass", "domino_ring"}
+
 
 def used_mechanisms(history):
-    return RETIRED | {h.get("mechanism") for h in history}
+    return RETIRED | ON_HOLD | {h.get("mechanism") for h in history}
 
 
 def stock_left(history):

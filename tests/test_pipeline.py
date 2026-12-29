@@ -304,9 +304,11 @@ def test_all_durations_are_loop_safe():
 
 def test_story_stages_are_planned_first_and_can_be_captioned():
     from pipeline import captions, concept_agent as ca
-    story = {mm for mm, lib in ca.LIBRARY.items() if lib.get("story")}
-    day = ca.plan_day("2026-12-30", [])
-    assert {c["mechanism"] for c in day} <= story
-    for c in day:
+    hist = []
+    for batch, date in ((1, "2026-12-30"), (2, "2026-12-31")):
+        day = ca.plan_day(date, hist)
+        assert {c["mechanism"] for c in day} == {mm for mm, lib in ca.LIBRARY.items() if lib.get("story") == batch}
+        hist += [c["fingerprint"] for c in day]
+    for c in ca.plan_day("2026-12-30", []) + day:
         cap = captions.make({**c, "id": "X"}, seed="X")
         assert "?" in cap["youtube"]["title"]

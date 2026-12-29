@@ -13,8 +13,9 @@ import zoom_loops3
 import zoom_loops4
 import loop_formats
 import story_loops
+import story_loops2
 
-BUILDERS = {**concepts.BUILDERS, **story_loops.BUILDERS, "button_drop": zoom_loops.build_button_drop,
+BUILDERS = {**concepts.BUILDERS, **story_loops.BUILDERS, **story_loops2.BUILDERS, "button_drop": zoom_loops.build_button_drop,
             "tile_slide": zoom_loops.build_tile_slide, "gear_stack": zoom_loops.build_gear_stack,
             "nest_box": zoom_loops2.build_nest_box, "die_tumble": zoom_loops2.build_die_tumble,
             "peg_pop": zoom_loops2.build_peg_pop,

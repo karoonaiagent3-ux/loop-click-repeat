@@ -98,6 +98,9 @@ HOOKS = {
     "glass_dare": ["Will it break this time?", "How high before it breaks?", "One more drop?"],
     "domino_giant": ["Can the tiny one topple the giant?", "Will the last one fall?",
                      "How big can one tap go?"],
+    "balloon_pop": ["When will it pop?", "One more pump?", "How big can it get?"],
+    "tower_knock": ["Will the little one stay up?", "Can you knock out every disc?", "Will it fall this time?"],
+    "marble_race": ["Which color wins?", "Pick a color. Did you win?", "Red, yellow, blue or green?"],
 }
 TAGS = ["satisfying", "loop", "perfect loop", "3d animation", "oddly satisfying", "asmr", "shorts"]
 

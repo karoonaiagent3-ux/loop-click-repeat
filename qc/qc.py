@@ -237,6 +237,10 @@ def evaluate(r, lo, hi):
         "preview_joins_smooth": all(r["preview"]["join_in_band"]),
     }
     if p["duration"] > 10 and "story" in r:              # longer clips must earn their length
+        # two still steps is the 8 s rule; a longer clip may take short beats of rest,
+        # but never a hold over 0.2 s, nor more than 2% of its frames
+        checks["no_frozen_or_black"] = (v["black_frames"] == 0 and r["story"]["longest_still_s"] <= 0.2
+                                        and v["frozen_steps"] <= 0.02 * r["N"])
         checks["opens_moving"] = r["story"]["opening_moving"] >= 0.34
         checks["second_half_is_new"] = r["story"]["halves_match"] < 0.7
     r["checks"] = {k: bool(v) for k, v in checks.items()}

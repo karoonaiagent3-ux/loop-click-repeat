@@ -292,6 +292,7 @@ def build_glass_dare(scene, params, N):
         for s in range(6):
             b = 2 + 2 * s
             f += [(0, b + 2, b), (1, b + 1, b + 3), (b, b + 2, b + 3, b + 1)]
+        f += [(0, 2, 3, 1), (0, 1, 15, 14)]        # close the cut sides of the wedge
         am = (a0 + a1) / 2
         pieces.append((_put(_mesh_obj("Base", v, f), edge, 25), Vector((0.2 * math.cos(am), 0.2 * math.sin(am), 0.035)), 0))
 
@@ -391,11 +392,13 @@ def build_glass_dare(scene, params, N):
         elif t < H3:
             z = Z3 - 0.5 * G * (t - L3) ** 2
         elif t > RE1:
-            z = _keys(t, [(RE1 + 0.35, 0), (T + L1 - 0.08, Z1), (T + L1, Z1)])
+            z = _keys(t, [(RE1 + 0.45, 0), (T + L1, Z1)])
         if H1 <= t < H1 + 1.0:
             tilt, phi = 0.10 * math.exp(-3 * (t - H1)), 14 * (t - H1)
         if H2 <= t < 4.15:                          # cracked: it teeters round its base
             tilt, phi = 0.30 * math.exp(-1.7 * (t - H2)) * min(1, (t - H2) / 0.12), 2 + 9 * (t - H2)
+        if t > RE1:                                 # whole again: a proud little wobble
+            tilt, phi = 0.13 * min(1, (t - RE1) / 0.08) * math.exp(-2.6 * (t - RE1)), 11 * (t - RE1)
         if L3 - 0.5 < t < L3:                       # a nervous tremble at the top
             tilt, phi = 0.05 * (t - L3 + 0.5) / 0.5, 60 * t
         return max(0.0, z), tilt, phi, crack

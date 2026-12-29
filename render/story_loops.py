@@ -76,6 +76,7 @@ def _ev(t, kind, gain=1.0, **kw):
 # --------------------------------------------------------------------------
 def build_cup_guess(scene, params, N):
     T = N / sc.FPS
+    scene.cycles.denoising_prefilter = "FAST"          # a third less render time per frame
     _bright_world(scene, sun_rot=(math.radians(38), 0, math.radians(28)), sun=3.2)
     _backdrop(scene, (0.01, 0.05, 0.45), (0.02, 0.28, 0.95))
     table = _rod((0, 0, -0.3), (0, 0, 0), 2.35, 128)
@@ -218,6 +219,7 @@ def build_cup_guess(scene, params, N):
 # --------------------------------------------------------------------------
 def build_glass_dare(scene, params, N):
     T = N / sc.FPS
+    scene.cycles.denoising_prefilter = "FAST"          # a third less render time per frame
     _bright_world(scene, sun_rot=(math.radians(48), 0, math.radians(32)), sun=3.4)
     _backdrop(scene, (0.55, 0.06, 0.22), (0.98, 0.38, 0.22))
     slab = _rod((0, 0, -0.25), (0, 0, 0), 1.75, 128)
@@ -458,6 +460,7 @@ def build_glass_dare(scene, params, N):
 # --------------------------------------------------------------------------
 def build_domino_giant(scene, params, N):
     T = N / sc.FPS
+    scene.cycles.denoising_prefilter = "FAST"          # a third less render time per frame
     _bright_world(scene, sun_rot=(math.radians(46), 0, math.radians(-38)), sun=3.4)
     _backdrop(scene, (0.02, 0.36, 0.34), (0.20, 0.72, 0.58))
     fl = _box((0, 6, -0.1), (120, 120, 0.2), 0)

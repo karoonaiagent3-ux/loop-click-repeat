@@ -299,4 +299,14 @@ def test_all_durations_are_loop_safe():
     for mech, lib in ca.LIBRARY.items():
         for T in lib["durations"]:
             assert ca.loop_safe(T), (mech, T)
-            assert 6 <= T <= 12
+            assert 6 <= T <= 16
+
+
+def test_story_stages_are_planned_first_and_can_be_captioned():
+    from pipeline import captions, concept_agent as ca
+    story = {mm for mm, lib in ca.LIBRARY.items() if lib.get("story")}
+    day = ca.plan_day("2026-12-30", [])
+    assert {c["mechanism"] for c in day} <= story
+    for c in day:
+        cap = captions.make({**c, "id": "X"}, seed="X")
+        assert "?" in cap["youtube"]["title"]

@@ -12,7 +12,7 @@ SENDER_EMAIL = os.environ.get("LCR_SENDER_EMAIL", "sender@example.com")
 APPROVAL_SEND_AT = time(11, 10)
 SLOTS = {1: time(18, 35), 2: time(18, 58), 3: time(19, 21)}
 CLIPS_PER_DAY = 3
-DURATION_RANGE = (6.0, 12.0)
+DURATION_RANGE = (6.0, 16.0)
 
 PLATFORMS = ("youtube", "facebook")
 

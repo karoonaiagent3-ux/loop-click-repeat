@@ -94,6 +94,10 @@ HOOKS = {
                    "The paper bird that never lands."],
     "gear_stack": ["Gears all the way down.", "Click. Turn. Zoom. Forever.",
                    "The gear stack that never ends."],
+    "cup_guess": ["Which cup has the ball?", "Can you follow the ball?", "Left, middle or right?"],
+    "glass_dare": ["Will it break this time?", "How high before it breaks?", "One more drop?"],
+    "domino_giant": ["Can the tiny one topple the giant?", "Will the last one fall?",
+                     "How big can one tap go?"],
 }
 TAGS = ["satisfying", "loop", "perfect loop", "3d animation", "oddly satisfying", "asmr", "shorts"]
 

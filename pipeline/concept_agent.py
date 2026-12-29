@@ -346,12 +346,28 @@ LIBRARY = {
         "durations": [8.0],
         "camera": "continuous zoom in",
     },
+    # Longer "one clip, one question" stages (render/story_loops.py). story=True: planned first.
+    "cup_guess": {
+        "objects": ["three cups", "a hidden ball"],
+        "event_seq": ["cover", "shuffle", "faster shuffle", "wrong cup", "right cup"],
+        "variants": {}, "durations": [16.0], "camera": "slow drift, push in", "story": True,
+    },
+    "glass_dare": {
+        "objects": ["glass tumbler", "shards"],
+        "event_seq": ["small drop", "crack", "shatter", "reassemble"],
+        "variants": {}, "durations": [12.8], "camera": "slow drift, rise and fall", "story": True,
+    },
+    "domino_giant": {
+        "objects": ["ten growing dominoes", "ball"],
+        "event_seq": ["tap", "chain", "giant rocks", "giant falls", "stand up"],
+        "variants": {}, "durations": [16.0], "camera": "pull back along the row", "story": True,
+    },
 }
 
 
 # Loop length rule: T * 30 fps must be whole frames AND T * 48000 must be a whole
 # number of 1024-sample AAC frames, or the encoder pads the audio and the loop gets a
-# tiny gap. Both hold when T is a multiple of 8/15 s (16 frames): 6.4, 8.0, 9.6, 11.2 s.
+# tiny gap. Both hold when T is a multiple of 8/15 s (16 frames): 6.4, 8.0, 12.8, 16.0 s.
 def loop_safe(T):
     return abs(T * 30 - round(T * 30)) < 1e-9 and abs(T * 48000 / 1024 - round(T * 48000 / 1024)) < 1e-9
 
@@ -386,7 +402,7 @@ def distance(a, b):
 # published before the rule was enforced in code.
 RETIRED = {"button_drop", "tile_slide", "gear_stack"}
 
-# Kept out of the daily 8 s queue while longer versions are piloted (owner, 2026-12-29).
+# Replaced by the longer cup_guess / glass_dare / domino_giant (owner, 2026-12-29).
 ON_HOLD = {"cup_shuffle", "shatter_glass", "domino_ring"}
 
 
@@ -406,6 +422,7 @@ def plan_day(date_str, history, n=3, min_distance=4):
     used = used_mechanisms(history)
     mechs = [mm for mm in LIBRARY if mm not in used]
     rng.shuffle(mechs)
+    mechs.sort(key=lambda mm: not LIBRARY[mm].get("story"))        # longer story stages first (stable sort)
     out, used_palettes = [], set()
     for mech in mechs:
         if len(out) == n:

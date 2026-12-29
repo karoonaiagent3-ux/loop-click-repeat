@@ -104,6 +104,25 @@ def visual_seam(frames):
             "step_after": round(float(d[0]), 3), "seam_in_band": bool(in_band)}
 
 
+def story_shape(frames, fps=FPS):
+    """For clips over 10 s: does something happen at once, and is the second half new?
+    opening_moving: share of the first half second with visible motion.
+    halves_match: how closely the second half repeats the first, frame for frame
+    (1.0 = the same clip played twice)."""
+    d = np.array([np.abs(frames[i + 1] - frames[i]).mean() for i in range(len(frames) - 1)])
+    k = fps // 2
+    h = len(frames) // 2
+    a, b = frames[:h], frames[h:2 * h]
+    own = np.abs(a - a.mean(axis=0)).mean() + 1e-6       # how much the first half itself varies
+    diff = np.abs(a - b).mean()
+    longest = run_len = 0
+    for x in d:
+        run_len = run_len + 1 if x < 0.05 else 0
+        longest = max(longest, run_len)
+    return {"opening_moving": round(float((d[:k] >= 0.3).mean()), 3),
+            "halves_match": round(float(max(0.0, 1 - diff / own)), 3), "longest_still_s": round(longest / fps, 2)}
+
+
 def audio_seam(path, T):
     x = decode_audio(path)
     L = int(round(T * 48000))
@@ -217,6 +236,13 @@ def evaluate(r, lo, hi):
         "loudness_ok": r["loudness_lufs"] is None or -22 <= r["loudness_lufs"] <= -10,
         "preview_joins_smooth": all(r["preview"]["join_in_band"]),
     }
+    if p["duration"] > 10 and "story" in r:              # longer clips must earn their length
+        # two still steps is the 8 s rule; a longer clip may take short beats of rest,
+        # but never a hold over 0.2 s, nor more than 2% of its frames
+        checks["no_frozen_or_black"] = (v["black_frames"] == 0 and r["story"]["longest_still_s"] <= 0.2
+                                        and v["frozen_steps"] <= 0.02 * r["N"])
+        checks["opens_moving"] = r["story"]["opening_moving"] >= 0.34
+        checks["second_half_is_new"] = r["story"]["halves_match"] < 0.7
     r["checks"] = {k: bool(v) for k, v in checks.items()}
     r["pass"] = bool(all(checks.values()))
     return r
@@ -226,7 +252,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("clip_dir")
     ap.add_argument("--min", type=float, default=6)
-    ap.add_argument("--max", type=float, default=12)
+    ap.add_argument("--max", type=float, default=16)
     ap.add_argument("--skip-encode", action="store_true")
     a = ap.parse_args()
     d = a.clip_dir
@@ -239,6 +265,7 @@ def main():
     r = {"N": N, "T": N / FPS, "probe": probe(final)}
     frames = decode_gray(final)
     r["visual"] = visual_seam(frames)
+    r["story"] = story_shape(frames)
     r["audio"] = audio_seam(final, N / FPS)
     r["preview"] = preview_joins(os.path.join(d, "preview_3x.mp4"), N)
     r["preview_probe"] = probe(os.path.join(d, "preview_3x.mp4"))

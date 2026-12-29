@@ -66,7 +66,94 @@ def roll(rng, L, gain):
     return gain * 0.22 * x
 
 
-GEN = {"click": click, "tick": tick, "impact": impact}
+def _noise_band(rng, n, lo, hi):
+    spec = np.fft.rfft(rng.standard_normal(n))
+    fr = np.fft.rfftfreq(n, 1 / SR)
+    spec[(fr < lo) | (fr > hi)] = 0
+    x = np.fft.irfft(spec, n=n)
+    return x / (np.abs(x).max() + 1e-9)
+
+
+def wood(rng, gain, f=400):
+    """Knock with its energy at 200-2000 Hz, so a phone speaker plays it."""
+    n = int(0.3 * SR)
+    t = np.arange(n) / SR
+    x = np.sin(2 * np.pi * f * t) * _env(n, 0.001, 0.05)
+    x += 0.5 * np.sin(2 * np.pi * f * 2.76 * t) * _env(n, 0.0005, 0.02)
+    x += 0.5 * _noise_band(rng, n, 300, 4000) * _env(n, 0.0004, 0.008)
+    return gain * 0.55 * x
+
+
+def slide(rng, gain, dur=0.6):
+    n = int(dur * SR)
+    u = np.arange(n) / n
+    return gain * 0.32 * _noise_band(rng, n, 350, 2400) * np.sin(np.pi * u) ** 2
+
+
+def pop(rng, gain, f=500):
+    n = int(0.16 * SR)
+    t = np.arange(n) / SR
+    ph = 2 * np.pi * np.cumsum(f * (1 + 1.2 * np.minimum(t / 0.05, 1))) / SR
+    return gain * 0.6 * np.sin(ph) * _env(n, 0.002, 0.035)
+
+
+def chime(rng, gain, f=1000):
+    n = int(1.3 * SR)
+    t = np.arange(n) / SR
+    x = np.sin(2 * np.pi * f * t) * _env(n, 0.002, 0.32) + 0.35 * np.sin(2 * np.pi * f * 2.0 * t) * _env(n, 0.002, 0.15)
+    return gain * 0.4 * x
+
+
+def clink(rng, gain, f=1800):
+    n = int(0.6 * SR)
+    t = np.arange(n) / SR
+    x = sum(a * np.sin(2 * np.pi * f * k * t) * _env(n, 0.0005, d)
+            for (k, a, d) in ((1, 1, 0.12), (1.58, 0.6, 0.08), (2.71, 0.35, 0.04)))
+    return gain * 0.35 * x
+
+
+def crack(rng, gain):
+    n = int(0.4 * SR)
+    x = np.zeros(n)
+    for k in range(9):
+        i = int(rng.uniform(0, 0.22) * SR)
+        m = int(0.03 * SR)
+        x[i:i + m] += rng.uniform(0.4, 1) * _noise_band(rng, m, 1500, 9000) * _env(m, 0.0002, 0.005)
+    return gain * 0.6 * x
+
+
+def shatter(rng, gain):
+    n = int(1.6 * SR)
+    x = _noise_band(rng, n, 1800, 12000) * _env(n, 0.0005, 0.09)
+    for k in range(38):
+        i = int(min(rng.exponential(0.28), 1.0) * SR)
+        c = clink(rng, rng.uniform(0.3, 0.9), rng.uniform(1800, 5200))
+        m = min(len(c), n - i)
+        x[i:i + m] += c[:m]
+    return gain * 0.6 * x
+
+
+def rise(rng, gain, dur=1.0, f=220):
+    """Soft tone that climbs an octave: tension before a drop."""
+    n = int(dur * SR)
+    u = np.arange(n) / n
+    ph = 2 * np.pi * np.cumsum(f * 2 ** u) / SR
+    return gain * 0.22 * (np.sin(ph) + 0.4 * np.sin(2 * ph)) * u ** 1.5 * np.minimum((1 - u) / 0.06, 1)
+
+
+def pad(rng, L, gain, f=196):
+    """Quiet open chord under the whole clip; whole cycles per loop, so it has no seam."""
+    T = L / SR
+    ph = np.arange(L) / L
+    x = np.zeros(L)
+    for k, a in ((1, 1.0), (1.5, 0.7), (2, 0.6), (3, 0.3)):
+        cyc = round(f * k * T)
+        x += a * np.sin(2 * np.pi * cyc * ph) * (0.7 + 0.3 * np.sin(2 * np.pi * (2 * ph + rng.uniform())))
+    return gain * 0.055 * x
+
+
+GEN = {"click": click, "tick": tick, "impact": impact, "wood": wood, "slide": slide, "pop": pop, "chime": chime,
+       "clink": clink, "crack": crack, "shatter": shatter, "rise": rise}
 
 
 def synth(events, T, seed=1):
@@ -77,7 +164,10 @@ def synth(events, T, seed=1):
         if e["kind"] == "roll":
             buf += roll(rng, L, e.get("gain", 0.3))
             continue
-        s = GEN[e["kind"]](rng, e.get("gain", 1.0))
+        if e["kind"] == "pad":
+            buf += pad(rng, L, e.get("gain", 0.5), e.get("f", 196))
+            continue
+        s = GEN[e["kind"]](rng, e.get("gain", 1.0), **{k: e[k] for k in ("f", "dur") if k in e})
         start = int(round(e["t"] * SR)) % L
         idx = (start + np.arange(len(s))) % L         # circular add: tails wrap to the start
         np.add.at(buf, idx, s)

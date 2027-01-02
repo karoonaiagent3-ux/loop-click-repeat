@@ -12,6 +12,7 @@ import zoom_loops2
 import zoom_loops3
 import zoom_loops4
 import loop_formats
+import loop_formats2
 import story_loops
 import story_loops2
 
@@ -57,7 +58,13 @@ BUILDERS = {**concepts.BUILDERS, **story_loops.BUILDERS, **story_loops2.BUILDERS
             "shatter_glass": loop_formats.build_shatter_glass,
             "slice_rejoin": loop_formats.build_slice_rejoin,
             "colour_sort": loop_formats.build_colour_sort,
-            "paper_fold": loop_formats.build_paper_fold}
+            "paper_fold": loop_formats.build_paper_fold,
+            "pendulum_wave": loop_formats2.build_pendulum_wave,
+            "gear_train": loop_formats2.build_gear_train,
+            "tile_flip": loop_formats2.build_tile_flip,
+            "piston_row": loop_formats2.build_piston_row,
+            "conveyor_paint": loop_formats2.build_conveyor_paint,
+            "ball_lift": loop_formats2.build_ball_lift}
 
 
 def _is_black(path):
